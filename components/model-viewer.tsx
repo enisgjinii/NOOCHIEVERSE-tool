@@ -1,11 +1,13 @@
 'use client'
 
-import { Suspense, useRef, useEffect, useMemo } from 'react'
+import { Suspense, useRef, useEffect, useMemo, useCallback } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { OrbitControls, useGLTF, Environment, Grid, Center } from '@react-three/drei'
+import { OrbitControls, useGLTF, Environment, Grid } from '@react-three/drei'
 import * as THREE from 'three'
 import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { useModelStore } from '@/lib/store'
+
+const GROUND_Y = -1.2
 
 function LoadingSpinner() {
   return (
@@ -20,7 +22,13 @@ function LoadingSpinner() {
   )
 }
 
-function Model({ url }: { url: string }) {
+function Model({
+  url,
+  onFit,
+}: {
+  url: string
+  onFit: (center: THREE.Vector3, radius: number) => void
+}) {
   const { scene } = useGLTF(url)
   const groupRef = useRef<THREE.Group>(null)
   const viewMode = useModelStore((s) => s.viewMode)
@@ -71,18 +79,34 @@ function Model({ url }: { url: string }) {
     })
   }, [clonedScene, viewMode])
 
-  // Auto-scale and center
+  // Auto-size, auto-center, auto-place on ground
   useEffect(() => {
+    clonedScene.position.set(0, 0, 0)
+
     const box = new THREE.Box3().setFromObject(clonedScene)
+    if (box.isEmpty()) return
+
     const size = box.getSize(new THREE.Vector3())
     const maxDim = Math.max(size.x, size.y, size.z)
-    const scale = 2 / maxDim
+    const targetWorldSize = 2.4
+    const scale = maxDim > 0 ? targetWorldSize / maxDim : 1
     clonedScene.scale.setScalar(scale)
 
     const scaledBox = new THREE.Box3().setFromObject(clonedScene)
     const center = scaledBox.getCenter(new THREE.Vector3())
-    clonedScene.position.sub(center)
-  }, [clonedScene])
+    const minY = scaledBox.min.y
+
+    clonedScene.position.x -= center.x
+    clonedScene.position.z -= center.z
+    clonedScene.position.y += GROUND_Y - minY
+
+    const finalBox = new THREE.Box3().setFromObject(clonedScene)
+    const finalCenter = finalBox.getCenter(new THREE.Vector3())
+    const finalSize = finalBox.getSize(new THREE.Vector3())
+    const radius = Math.max(finalSize.x, finalSize.y, finalSize.z) * 0.5
+
+    onFit(finalCenter, radius)
+  }, [clonedScene, onFit])
 
   useEffect(() => {
     let meshes = 0
@@ -171,9 +195,26 @@ export function ModelViewer() {
   const { modelUrl, isLoading, cameraResetTick, backgroundPreset } = useModelStore()
   const controlsRef = useRef<any>(null)
 
+  const setCameraFromFit = useCallback((center: THREE.Vector3, radius: number) => {
+    const controls = controlsRef.current
+    if (!controls?.object) return
+
+    const distance = Math.max(3, radius * 3.4)
+    controls.target.copy(center)
+    controls.object.position.set(
+      center.x + distance,
+      center.y + distance * 0.65,
+      center.z + distance,
+    )
+    controls.update()
+    controls.saveState()
+  }, [])
+
   useEffect(() => {
-    if (controlsRef.current) {
-      controlsRef.current.reset()
+    const controls = controlsRef.current
+    if (controls) {
+      controls.reset()
+      controls.update()
     }
   }, [cameraResetTick])
 
@@ -203,9 +244,7 @@ export function ModelViewer() {
           <directionalLight position={[-3, 3, -3]} intensity={0.4} color="#f1f1f1" />
           <pointLight position={[0, 5, 0]} intensity={0.2} color="#ffffff" />
 
-          <Center>
-            <Model url={modelUrl} />
-          </Center>
+          <Model url={modelUrl} onFit={setCameraFromFit} />
 
           <SceneGrid />
           <AutoRotate />
