@@ -7,6 +7,7 @@ import CenterFocusStrongRoundedIcon from '@mui/icons-material/CenterFocusStrongR
 import PaletteRoundedIcon from '@mui/icons-material/PaletteRounded'
 import QueryStatsRoundedIcon from '@mui/icons-material/QueryStatsRounded'
 import {
+  Box,
   Divider,
   IconButton,
   Paper,
@@ -47,84 +48,110 @@ export function Toolbar() {
   } = useModelStore()
 
   return (
-    <Paper elevation={1} sx={{ px: 1, py: 0.75, borderRadius: 2, maxWidth: '100%' }}>
-      <Stack direction="row" spacing={1} alignItems="center">
+    <Paper elevation={0} sx={{ display: 'flex', borderRadius: 3, border: '1px solid #000000', overflow: 'hidden' }}>
+      {/* Left Side: View Modes Grid */}
+      <Box sx={{ p: 1, flex: 1 }}>
         <ToggleButtonGroup
           exclusive
-          size="small"
           value={viewMode}
           onChange={(_, value: ViewMode | null) => {
             if (value) setViewMode(value)
           }}
           aria-label="View mode"
           sx={{
-            flexWrap: 'wrap',
-            gap: 0.25,
-            '& .MuiToggleButton-root': {
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: 0.5,
+            width: '100%',
+            '& .MuiToggleButtonGroup-grouped': {
+              margin: 0,
+              border: '1px solid #000000 !important',
+              borderRadius: '4px !important',
               fontSize: '0.65rem',
-              fontWeight: 700,
-              letterSpacing: 0.6,
-              px: 1,
-              py: 0.4,
-              lineHeight: 1.4,
+              fontWeight: 800,
+              letterSpacing: 0.5,
+              py: 0.5,
+              px: 0,
+              color: 'text.secondary',
+              '&.Mui-selected': {
+                color: '#000000',
+                bgcolor: 'rgba(0,0,0,0.04)',
+              }
             },
           }}
         >
           {viewModes.map(({ mode, label, tip }) => (
-            <Tooltip key={mode} title={tip} arrow>
+            <Tooltip key={mode} title={tip} arrow placement="top">
               <ToggleButton value={mode} aria-label={tip}>
                 {label}
               </ToggleButton>
             </Tooltip>
           ))}
         </ToggleButtonGroup>
+      </Box>
 
-        <Divider orientation="vertical" flexItem />
+      {/* Divider */}
+      <Divider orientation="vertical" flexItem sx={{ borderColor: '#000000', borderRightWidth: 1 }} />
 
-        <IconButton
-          aria-label="Auto rotate"
-          color={autoRotate ? 'primary' : 'default'}
-          onClick={toggleAutoRotate}
-          size="small"
-        >
-          <RotateRightRoundedIcon fontSize="small" />
-        </IconButton>
+      {/* Right Side: Tools */}
+      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" justifyContent="center" useFlexGap>
+          <Tooltip title="Auto Rotate">
+            <IconButton
+              aria-label="Auto rotate"
+              onClick={toggleAutoRotate}
+              size="small"
+              sx={{ color: autoRotate ? '#000000' : 'text.secondary' }}
+            >
+              <RotateRightRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
 
-        <IconButton
-          aria-label="Toggle grid"
-          color={showGrid ? 'primary' : 'default'}
-          onClick={toggleGrid}
-          size="small"
-        >
-          <GridOnRoundedIcon fontSize="small" />
-        </IconButton>
+          <Tooltip title="Toggle Grid">
+            <IconButton
+              aria-label="Toggle grid"
+              onClick={toggleGrid}
+              size="small"
+              sx={{ color: showGrid ? '#000000' : 'text.secondary' }}
+            >
+              <GridOnRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
 
-        <IconButton
-          aria-label="Toggle model stats"
-          color={showStats ? 'primary' : 'default'}
-          onClick={toggleStats}
-          size="small"
-        >
-          <QueryStatsRoundedIcon fontSize="small" />
-        </IconButton>
+          <Tooltip title="Toggle Stats">
+            <IconButton
+              aria-label="Toggle model stats"
+              onClick={toggleStats}
+              size="small"
+              sx={{ color: showStats ? '#000000' : 'text.secondary' }}
+            >
+              <QueryStatsRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
 
-        <IconButton
-          aria-label="Change background"
-          color={backgroundPreset === 'soft' ? 'default' : 'primary'}
-          onClick={cycleBackgroundPreset}
-          size="small"
-        >
-          <PaletteRoundedIcon fontSize="small" />
-        </IconButton>
+          <Tooltip title="Background Color">
+            <IconButton
+              aria-label="Change background"
+              onClick={cycleBackgroundPreset}
+              size="small"
+              sx={{ color: backgroundPreset === 'soft' ? 'text.secondary' : '#000000' }}
+            >
+              <PaletteRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
 
-        <IconButton
-          aria-label="Reset camera"
-          onClick={requestCameraReset}
-          size="small"
-        >
-          <CenterFocusStrongRoundedIcon fontSize="small" />
-        </IconButton>
-      </Stack>
+          <Tooltip title="Reset Camera">
+            <IconButton
+              aria-label="Reset camera"
+              onClick={requestCameraReset}
+              size="small"
+              sx={{ color: 'text.secondary' }}
+            >
+              <CenterFocusStrongRoundedIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      </Box>
     </Paper>
   )
 }

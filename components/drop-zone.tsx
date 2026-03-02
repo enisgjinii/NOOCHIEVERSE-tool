@@ -150,12 +150,27 @@ export function ModelInfo() {
   if (!fileName) return null
 
   return (
-    <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.5, py: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
-      <Chip label={fileName} size="small" variant="outlined" sx={{ maxWidth: 280 }} />
+    <Stack 
+      direction="row" 
+      spacing={1} 
+      alignItems="center" 
+      justifyContent="space-between"
+      sx={{ 
+        px: 1.5, 
+        py: 0.75, 
+        borderRadius: 3, 
+        border: '1px solid #000000', 
+        bgcolor: 'background.paper' 
+      }}
+    >
+      <Typography variant="body2" sx={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {fileName}
+      </Typography>
       <IconButton
         onClick={clearModel}
         aria-label="Remove model"
         size="small"
+        sx={{ color: '#000000' }}
       >
         <CloseRoundedIcon fontSize="small" />
       </IconButton>

@@ -147,13 +147,34 @@ function Model({
           }
           // cel is the default toonGradient3/15
 
-          child.material = new THREE.MeshToonMaterial({
+          const customToonMat = new THREE.MeshToonMaterial({
             color: '#ffffff',
             wireframe: false,
             emissive: '#000000',
             emissiveIntensity: 0,
             gradientMap,
           })
+
+          if (viewMode === 'cel' || viewMode === 'manga' || viewMode === 'ink') {
+            customToonMat.onBeforeCompile = (shader) => {
+              shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <output_fragment>',
+                `
+                #include <output_fragment>
+                vec3 viewDir = normalize(vViewPosition);
+                // Calculate rim lighting based on view direction and surface normal
+                float rimDot = 1.0 - max(0.0, dot(viewDir, normal));
+                // Hard crisp step for the toon rim light
+                float rimAmount = smoothstep(0.65, 0.68, rimDot);
+                // Apply subtle white rim lighting to give it a premium anime pop
+                vec3 rimColor = vec3(1.0, 1.0, 1.0);
+                gl_FragColor.rgb += rimColor * rimAmount * 0.45;
+                `
+              )
+            }
+          }
+
+          child.material = customToonMat
 
           if (showEdges) {
             const edges = new THREE.EdgesGeometry(child.geometry, edgeThreshold)

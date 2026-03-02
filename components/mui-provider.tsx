@@ -28,7 +28,7 @@ export function MuiProvider({ children }: MuiProviderProps) {
           },
         },
         shape: {
-          borderRadius: 6,
+          borderRadius: 12,
         },
         typography: {
           fontFamily: 'Geist, Arial, sans-serif',
@@ -42,7 +42,7 @@ export function MuiProvider({ children }: MuiProviderProps) {
           MuiPaper: {
             styleOverrides: {
               root: {
-                border: '1px solid #141414',
+                border: '1px solid #000000',
                 boxShadow: 'none',
               },
             },
@@ -50,7 +50,7 @@ export function MuiProvider({ children }: MuiProviderProps) {
           MuiCard: {
             styleOverrides: {
               root: {
-                border: '1px solid #141414',
+                border: '1px solid #000000',
                 boxShadow: 'none',
               },
             },
@@ -58,7 +58,17 @@ export function MuiProvider({ children }: MuiProviderProps) {
           MuiButton: {
             styleOverrides: {
               root: {
-                borderWidth: 1.5,
+                borderWidth: '1px !important',
+                borderStyle: 'solid',
+                borderColor: '#000000',
+                borderRadius: 8,
+              },
+            },
+          },
+          MuiChip: {
+            styleOverrides: {
+              root: {
+                border: '1px solid #000000',
               },
             },
           },
