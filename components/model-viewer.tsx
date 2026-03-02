@@ -39,6 +39,15 @@ function Model({
     return clone
   }, [scene])
 
+  const toonGradient = useMemo(() => {
+    const data = new Uint8Array([24, 96, 168, 255])
+    const gradient = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
+    gradient.needsUpdate = true
+    gradient.magFilter = THREE.NearestFilter
+    gradient.minFilter = THREE.NearestFilter
+    return gradient
+  }, [])
+
   useEffect(() => {
     clonedScene.traverse((child) => {
       if (child instanceof THREE.Mesh) {
@@ -60,8 +69,9 @@ function Model({
           child.material = new THREE.MeshToonMaterial({
             color: '#fdfdfd',
             wireframe: viewMode === 'wireframe',
-            emissive: '#000000',
-            flatShading: true,
+            emissive: '#151515',
+            emissiveIntensity: 0.18,
+            gradientMap: toonGradient,
           })
 
           if (viewMode === 'solid') {
@@ -77,7 +87,7 @@ function Model({
         }
       }
     })
-  }, [clonedScene, viewMode])
+  }, [clonedScene, viewMode, toonGradient])
 
   // Auto-size, auto-center, auto-place on ground
   useEffect(() => {
@@ -234,22 +244,23 @@ export function ModelViewer() {
         gl={{
           antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 0.8,
+          toneMappingExposure: 1,
         }}
         style={{ background: backgroundByPreset[backgroundPreset] }}
       >
         <Suspense fallback={null}>
-          <ambientLight intensity={0.7} />
-          <directionalLight position={[5, 5, 5]} intensity={0.75} color="#ffffff" />
-          <directionalLight position={[-3, 3, -3]} intensity={0.4} color="#f1f1f1" />
-          <pointLight position={[0, 5, 0]} intensity={0.2} color="#ffffff" />
+          <ambientLight intensity={0.25} />
+          <hemisphereLight intensity={0.3} groundColor="#6a6a6a" color="#ffffff" />
+          <directionalLight position={[4, 6, 3]} intensity={1.4} color="#ffffff" />
+          <directionalLight position={[-3, 2.5, -2]} intensity={0.35} color="#e8e8e8" />
+          <pointLight position={[0, 4.5, 0]} intensity={0.2} color="#ffffff" />
 
           <Model url={modelUrl} onFit={setCameraFromFit} />
 
           <SceneGrid />
           <AutoRotate />
 
-          <Environment preset="studio" />
+          <Environment preset="city" />
 
           <OrbitControls
             ref={controlsRef}
