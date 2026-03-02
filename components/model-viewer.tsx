@@ -2,7 +2,7 @@
 
 import { Suspense, useRef, useEffect, useMemo, useCallback } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { OrbitControls, useGLTF, Environment, Grid } from '@react-three/drei'
+import { OrbitControls, useGLTF, Grid } from '@react-three/drei'
 import * as THREE from 'three'
 import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { useModelStore } from '@/lib/store'
@@ -40,7 +40,8 @@ function Model({
   }, [scene])
 
   const toonGradient = useMemo(() => {
-    const data = new Uint8Array([24, 96, 168, 255])
+    // 3-step cel shade: deep shadow | mid | full bright
+    const data = new Uint8Array([40, 180, 255])
     const gradient = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
     gradient.needsUpdate = true
     gradient.magFilter = THREE.NearestFilter
@@ -67,18 +68,18 @@ function Model({
           child.material = new THREE.MeshNormalMaterial()
         } else {
           child.material = new THREE.MeshToonMaterial({
-            color: '#fdfdfd',
+            color: '#ffffff',
             wireframe: viewMode === 'wireframe',
-            emissive: '#151515',
-            emissiveIntensity: 0.18,
+            emissive: '#000000',
+            emissiveIntensity: 0,
             gradientMap: toonGradient,
           })
 
           if (viewMode === 'solid') {
-            const edges = new THREE.EdgesGeometry(child.geometry, 22)
+            const edges = new THREE.EdgesGeometry(child.geometry, 15)
             const edgeLines = new THREE.LineSegments(
               edges,
-              new THREE.LineBasicMaterial({ color: '#0b0b0b' })
+              new THREE.LineBasicMaterial({ color: '#000000' })
             )
             edgeLines.userData.__edgeOverlay = true
             edgeLines.renderOrder = 2
@@ -243,24 +244,23 @@ export function ModelViewer() {
         camera={{ position: [3, 2, 5], fov: 45 }}
         gl={{
           antialias: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMapping: THREE.NoToneMapping,
           toneMappingExposure: 1,
         }}
         style={{ background: backgroundByPreset[backgroundPreset] }}
       >
         <Suspense fallback={null}>
-          <ambientLight intensity={0.25} />
-          <hemisphereLight intensity={0.3} groundColor="#6a6a6a" color="#ffffff" />
-          <directionalLight position={[4, 6, 3]} intensity={1.4} color="#ffffff" />
-          <directionalLight position={[-3, 2.5, -2]} intensity={0.35} color="#e8e8e8" />
-          <pointLight position={[0, 4.5, 0]} intensity={0.2} color="#ffffff" />
+          {/* Low ambient so shadows stay dark, key light drives the toon bands */}
+          <ambientLight intensity={0.12} />
+          <directionalLight position={[4, 6, 3]} intensity={1.6} color="#ffffff" />
+          <directionalLight position={[-3, 2, -2]} intensity={0.25} color="#ffffff" />
 
           <Model url={modelUrl} onFit={setCameraFromFit} />
 
           <SceneGrid />
           <AutoRotate />
 
-          <Environment preset="city" />
+          {/* No environment IBL — it adds grey wash to toon materials */}
 
           <OrbitControls
             ref={controlsRef}
