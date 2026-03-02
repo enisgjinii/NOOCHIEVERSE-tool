@@ -128,24 +128,24 @@ function Model({
         } else {
           // Toon-based modes: cel, ink, manga, sketch, stencil
           let gradientMap = toonGradient3
-          let edgeThreshold = 15
-          let showEdges = true
+          let showEdges = false
+          let edgeThreshold = 30
           let edgeColor = '#000000'
 
           if (viewMode === 'ink') {
             gradientMap = toonGradient2
-            edgeThreshold = 10
           } else if (viewMode === 'manga') {
             gradientMap = toonGradient4
-            edgeThreshold = 18
           } else if (viewMode === 'sketch') {
             gradientMap = toonGradient3
-            edgeThreshold = 8
+            showEdges = true
+            edgeThreshold = 40
           } else if (viewMode === 'stencil') {
             gradientMap = toonGradient2
-            edgeThreshold = 12
+            showEdges = true
+            edgeThreshold = 40
           }
-          // cel is the default toonGradient3/15
+          // cel is the default — clean toon, no edges
 
           const customToonMat = new THREE.MeshToonMaterial({
             color: '#ffffff',
@@ -155,23 +155,19 @@ function Model({
             gradientMap,
           })
 
-          if (viewMode === 'cel' || viewMode === 'manga' || viewMode === 'ink') {
-            customToonMat.onBeforeCompile = (shader) => {
-              shader.fragmentShader = shader.fragmentShader.replace(
-                '#include <output_fragment>',
-                `
-                #include <output_fragment>
-                vec3 viewDir = normalize(vViewPosition);
-                // Calculate rim lighting based on view direction and surface normal
-                float rimDot = 1.0 - max(0.0, dot(viewDir, normal));
-                // Hard crisp step for the toon rim light
-                float rimAmount = smoothstep(0.65, 0.68, rimDot);
-                // Apply subtle white rim lighting to give it a premium anime pop
-                vec3 rimColor = vec3(1.0, 1.0, 1.0);
-                gl_FragColor.rgb += rimColor * rimAmount * 0.45;
-                `
-              )
-            }
+          // Inject rim lighting for the premium anime look
+          customToonMat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <output_fragment>',
+              `
+              #include <output_fragment>
+              vec3 viewDir = normalize(vViewPosition);
+              float rimDot = 1.0 - max(0.0, dot(viewDir, normal));
+              float rimAmount = smoothstep(0.6, 0.65, rimDot);
+              vec3 rimColor = vec3(1.0, 1.0, 1.0);
+              gl_FragColor.rgb += rimColor * rimAmount * 0.5;
+              `
+            )
           }
 
           child.material = customToonMat
@@ -180,7 +176,7 @@ function Model({
             const edges = new THREE.EdgesGeometry(child.geometry, edgeThreshold)
             const edgeLines = new THREE.LineSegments(
               edges,
-              new THREE.LineBasicMaterial({ color: edgeColor })
+              new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.5 })
             )
             edgeLines.userData.__edgeOverlay = true
             edgeLines.renderOrder = 2

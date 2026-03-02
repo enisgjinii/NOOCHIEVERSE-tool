@@ -10,7 +10,6 @@ import {
   Box,
   Divider,
   IconButton,
-  Paper,
   Stack,
   ToggleButton,
   ToggleButtonGroup,
@@ -48,9 +47,9 @@ export function Toolbar() {
   } = useModelStore()
 
   return (
-    <Paper elevation={0} sx={{ display: 'flex', borderRadius: 3, border: '1px solid #000000', overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', borderRadius: 2, border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden' }}>
       {/* Left Side: View Modes Grid */}
-      <Box sx={{ p: 1, flex: 1 }}>
+      <Box sx={{ p: 0.75, flex: 1 }}>
         <ToggleButtonGroup
           exclusive
           value={viewMode}
@@ -61,22 +60,25 @@ export function Toolbar() {
           sx={{
             display: 'grid',
             gridTemplateColumns: 'repeat(2, 1fr)',
-            gap: 0.5,
+            gap: 0.4,
             width: '100%',
             '& .MuiToggleButtonGroup-grouped': {
               margin: 0,
-              border: '1px solid #000000 !important',
+              border: '1px solid rgba(255,255,255,0.1) !important',
               borderRadius: '4px !important',
-              fontSize: '0.65rem',
-              fontWeight: 800,
+              fontSize: '0.58rem',
+              fontWeight: 700,
               letterSpacing: 0.5,
-              py: 0.5,
+              py: 0.4,
               px: 0,
-              color: 'text.secondary',
+              color: 'rgba(255,255,255,0.4)',
               '&.Mui-selected': {
-                color: '#000000',
-                bgcolor: 'rgba(0,0,0,0.04)',
-              }
+                color: '#ffffff',
+                bgcolor: 'rgba(255,255,255,0.1)',
+              },
+              '&:hover': {
+                bgcolor: 'rgba(255,255,255,0.05)',
+              },
             },
           }}
         >
@@ -91,19 +93,19 @@ export function Toolbar() {
       </Box>
 
       {/* Divider */}
-      <Divider orientation="vertical" flexItem sx={{ borderColor: '#000000', borderRightWidth: 1 }} />
+      <Divider orientation="vertical" flexItem sx={{ borderColor: 'rgba(255,255,255,0.08)' }} />
 
       {/* Right Side: Tools */}
-      <Box sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" justifyContent="center" useFlexGap>
+      <Box sx={{ p: 1.5, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" justifyContent="center" useFlexGap>
           <Tooltip title="Auto Rotate">
             <IconButton
               aria-label="Auto rotate"
               onClick={toggleAutoRotate}
               size="small"
-              sx={{ color: autoRotate ? '#000000' : 'text.secondary' }}
+              sx={{ color: autoRotate ? '#ffffff' : 'rgba(255,255,255,0.3)' }}
             >
-              <RotateRightRoundedIcon fontSize="small" />
+              <RotateRightRoundedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
 
@@ -112,9 +114,9 @@ export function Toolbar() {
               aria-label="Toggle grid"
               onClick={toggleGrid}
               size="small"
-              sx={{ color: showGrid ? '#000000' : 'text.secondary' }}
+              sx={{ color: showGrid ? '#ffffff' : 'rgba(255,255,255,0.3)' }}
             >
-              <GridOnRoundedIcon fontSize="small" />
+              <GridOnRoundedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
 
@@ -123,20 +125,20 @@ export function Toolbar() {
               aria-label="Toggle model stats"
               onClick={toggleStats}
               size="small"
-              sx={{ color: showStats ? '#000000' : 'text.secondary' }}
+              sx={{ color: showStats ? '#ffffff' : 'rgba(255,255,255,0.3)' }}
             >
-              <QueryStatsRoundedIcon fontSize="small" />
+              <QueryStatsRoundedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Background Color">
+          <Tooltip title="Background">
             <IconButton
               aria-label="Change background"
               onClick={cycleBackgroundPreset}
               size="small"
-              sx={{ color: backgroundPreset === 'soft' ? 'text.secondary' : '#000000' }}
+              sx={{ color: backgroundPreset === 'soft' ? 'rgba(255,255,255,0.3)' : '#ffffff' }}
             >
-              <PaletteRoundedIcon fontSize="small" />
+              <PaletteRoundedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
 
@@ -145,13 +147,13 @@ export function Toolbar() {
               aria-label="Reset camera"
               onClick={requestCameraReset}
               size="small"
-              sx={{ color: 'text.secondary' }}
+              sx={{ color: 'rgba(255,255,255,0.3)', '&:hover': { color: '#fff' } }}
             >
-              <CenterFocusStrongRoundedIcon fontSize="small" />
+              <CenterFocusStrongRoundedIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         </Stack>
       </Box>
-    </Paper>
+    </Box>
   )
 }

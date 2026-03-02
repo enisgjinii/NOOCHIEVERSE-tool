@@ -157,22 +157,22 @@ export function ModelInfo() {
       justifyContent="space-between"
       sx={{ 
         px: 1.5, 
-        py: 0.75, 
-        borderRadius: 3, 
-        border: '1px solid #000000', 
-        bgcolor: 'background.paper' 
+        py: 0.5, 
+        borderRadius: 2, 
+        border: '1px solid rgba(255,255,255,0.08)', 
+        bgcolor: 'rgba(255,255,255,0.04)',
       }}
     >
-      <Typography variant="body2" sx={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <Typography variant="caption" sx={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'rgba(255,255,255,0.7)', fontSize: '0.7rem' }}>
         {fileName}
       </Typography>
       <IconButton
         onClick={clearModel}
         aria-label="Remove model"
         size="small"
-        sx={{ color: '#000000' }}
+        sx={{ color: 'rgba(255,255,255,0.3)', '&:hover': { color: '#fff' } }}
       >
-        <CloseRoundedIcon fontSize="small" />
+        <CloseRoundedIcon sx={{ fontSize: 14 }} />
       </IconButton>
     </Stack>
   )
