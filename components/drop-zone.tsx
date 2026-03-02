@@ -1,7 +1,17 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { Upload, X } from 'lucide-react'
+import UploadRoundedIcon from '@mui/icons-material/UploadRounded'
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import {
+  Box,
+  Card,
+  CardContent,
+  Chip,
+  IconButton,
+  Stack,
+  Typography,
+} from '@mui/material'
 import { useModelStore } from '@/lib/store'
 
 export function DropZone() {
@@ -57,60 +67,80 @@ export function DropZone() {
   )
 
   return (
-    <div className="flex flex-col items-center justify-center h-full w-full p-8">
-      <div className="max-w-lg w-full flex flex-col items-center gap-8">
-        <div className="flex flex-col items-center gap-3">
-          <h1 className="text-4xl font-sans font-bold tracking-tight text-foreground text-balance text-center">
-            3D Model Viewer
-          </h1>
-          <p className="text-muted-foreground text-sm font-mono tracking-wide uppercase">
-            GLB / GLTF supported
-          </p>
-        </div>
+    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', width: '100%', p: 3 }}>
+      <Stack sx={{ maxWidth: 560, width: '100%' }} alignItems="center" spacing={4}>
+        <Stack alignItems="center" spacing={1}>
+          <Typography variant="h3" sx={{ fontWeight: 700, textAlign: 'center' }}>
+            NOOCHIEVERSE
+          </Typography>
+          <Typography variant="h6" sx={{ fontWeight: 700, textAlign: 'center' }}>
+            3D Model Viewing Tool
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1.1 }}>
+            For Assets Used In The Noochieverse Project
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: 520 }}>
+            This site is a tool for viewing 3D models that we will use in the Noochieverse project.
+            Upload a model fragment to preview and validate it before production integration.
+          </Typography>
+        </Stack>
 
-        <label
+        <Card
+          component="label"
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
-          className={`
-            relative flex flex-col items-center justify-center w-full aspect-square max-w-sm
-            border-2 border-dashed rounded-xl cursor-pointer
-            transition-all duration-300 ease-out
-            ${
-              isDragging
-                ? 'border-foreground bg-accent scale-[1.02]'
-                : 'border-border hover:border-muted-foreground hover:bg-accent/50'
-            }
-          `}
+          sx={{
+            width: '100%',
+            maxWidth: 380,
+            aspectRatio: '1 / 1',
+            cursor: 'pointer',
+            border: '2px dashed',
+            borderColor: isDragging ? 'text.primary' : 'divider',
+            bgcolor: isDragging ? 'action.selected' : 'background.paper',
+            transition: 'all 0.2s ease',
+            transform: isDragging ? 'scale(1.02)' : 'scale(1)',
+            '&:hover': {
+              borderColor: 'text.primary',
+              bgcolor: 'action.hover',
+            },
+          }}
         >
           <input
             type="file"
             accept=".glb,.gltf"
             onChange={onFileChange}
-            className="sr-only"
+            hidden
           />
 
-          <div className="flex flex-col items-center gap-4">
-            <div
-              className={`
-                p-4 rounded-full border border-border transition-colors duration-300
-                ${isDragging ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground'}
-              `}
-            >
-              <Upload className="w-6 h-6" />
-            </div>
-            <div className="flex flex-col items-center gap-1">
-              <p className="text-foreground font-medium text-sm">
-                {isDragging ? 'Drop your model' : 'Drag and drop your 3D model'}
-              </p>
-              <p className="text-muted-foreground text-xs font-mono">
-                or click to browse
-              </p>
-            </div>
-          </div>
-        </label>
-      </div>
-    </div>
+          <CardContent sx={{ height: '100%', display: 'flex' }}>
+            <Stack sx={{ height: '100%', width: '100%' }} alignItems="center" justifyContent="center" spacing={2}>
+              <Box
+                sx={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                  display: 'grid',
+                  placeItems: 'center',
+                  bgcolor: isDragging ? 'text.primary' : 'action.selected',
+                  color: isDragging ? 'background.paper' : 'text.secondary',
+                }}
+              >
+                <UploadRoundedIcon />
+              </Box>
+              <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                {isDragging ? 'Deploy the world fragment' : 'Drag and drop your world fragment'}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                or click to browse mission assets
+              </Typography>
+            </Stack>
+          </CardContent>
+        </Card>
+      </Stack>
+    </Box>
   )
 }
 
@@ -120,18 +150,15 @@ export function ModelInfo() {
   if (!fileName) return null
 
   return (
-    <div className="flex items-center gap-3 px-4 py-2 bg-card border border-border rounded-lg">
-      <div className="w-2 h-2 rounded-full bg-foreground animate-pulse" />
-      <span className="text-xs font-mono text-muted-foreground truncate max-w-48">
-        {fileName}
-      </span>
-      <button
+    <Stack direction="row" spacing={1} alignItems="center" sx={{ px: 1.5, py: 1, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
+      <Chip label={fileName} size="small" variant="outlined" sx={{ maxWidth: 280 }} />
+      <IconButton
         onClick={clearModel}
-        className="p-1 rounded-md hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
         aria-label="Remove model"
+        size="small"
       >
-        <X className="w-3.5 h-3.5" />
-      </button>
-    </div>
+        <CloseRoundedIcon fontSize="small" />
+      </IconButton>
+    </Stack>
   )
 }

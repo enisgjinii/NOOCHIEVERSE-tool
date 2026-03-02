@@ -1,78 +1,102 @@
 'use client'
 
 import { useModelStore, type ViewMode } from '@/lib/store'
-import { RotateCw, Grid3x3, Box, Layers, Hexagon } from 'lucide-react'
+import RotateRightRoundedIcon from '@mui/icons-material/RotateRightRounded'
+import GridOnRoundedIcon from '@mui/icons-material/GridOnRounded'
+import ViewInArRoundedIcon from '@mui/icons-material/ViewInArRounded'
+import PolylineRoundedIcon from '@mui/icons-material/PolylineRounded'
+import TextureRoundedIcon from '@mui/icons-material/TextureRounded'
+import CenterFocusStrongRoundedIcon from '@mui/icons-material/CenterFocusStrongRounded'
+import PaletteRoundedIcon from '@mui/icons-material/PaletteRounded'
+import QueryStatsRoundedIcon from '@mui/icons-material/QueryStatsRounded'
+import { Divider, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material'
 
-function ToolbarButton({
-  active,
-  onClick,
-  children,
-  label,
-}: {
-  active?: boolean
-  onClick: () => void
-  children: React.ReactNode
-  label: string
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={`
-        p-2.5 rounded-lg transition-all duration-200
-        ${
-          active
-            ? 'bg-foreground text-background'
-            : 'bg-card text-muted-foreground hover:text-foreground hover:bg-accent border border-border'
-        }
-      `}
-    >
-      {children}
-    </button>
-  )
-}
-
-const viewModeConfig: { mode: ViewMode; icon: typeof Box; label: string }[] = [
-  { mode: 'solid', icon: Box, label: 'Solid' },
-  { mode: 'wireframe', icon: Hexagon, label: 'Wireframe' },
-  { mode: 'normals', icon: Layers, label: 'Normals' },
+const viewModeConfig: { mode: ViewMode; icon: React.ElementType; label: string }[] = [
+  { mode: 'solid', icon: ViewInArRoundedIcon, label: 'Solid' },
+  { mode: 'wireframe', icon: PolylineRoundedIcon, label: 'Wireframe' },
+  { mode: 'normals', icon: TextureRoundedIcon, label: 'Normals' },
 ]
 
 export function Toolbar() {
-  const { viewMode, setViewMode, autoRotate, toggleAutoRotate, showGrid, toggleGrid } =
-    useModelStore()
+  const {
+    viewMode,
+    setViewMode,
+    autoRotate,
+    toggleAutoRotate,
+    showGrid,
+    toggleGrid,
+    showStats,
+    toggleStats,
+    backgroundPreset,
+    cycleBackgroundPreset,
+    requestCameraReset,
+  } = useModelStore()
 
   return (
-    <div className="flex items-center gap-2">
-      {viewModeConfig.map(({ mode, icon: Icon, label }) => (
-        <ToolbarButton
-          key={mode}
-          active={viewMode === mode}
-          onClick={() => setViewMode(mode)}
-          label={label}
+    <Paper elevation={1} sx={{ px: 1, py: 0.75, borderRadius: 2 }}>
+      <Stack direction="row" spacing={1} alignItems="center">
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={viewMode}
+          onChange={(_, value: ViewMode | null) => {
+            if (value) setViewMode(value)
+          }}
+          aria-label="View mode"
         >
-          <Icon className="w-4 h-4" />
-        </ToolbarButton>
-      ))}
+          {viewModeConfig.map(({ mode, icon: Icon, label }) => (
+            <ToggleButton key={mode} value={mode} aria-label={label}>
+              <Icon fontSize="small" />
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
 
-      <div className="w-px h-6 bg-border mx-1" />
+        <Divider orientation="vertical" flexItem />
 
-      <ToolbarButton
-        active={autoRotate}
-        onClick={toggleAutoRotate}
-        label="Auto rotate"
-      >
-        <RotateCw className="w-4 h-4" />
-      </ToolbarButton>
+        <IconButton
+          aria-label="Auto rotate"
+          color={autoRotate ? 'primary' : 'default'}
+          onClick={toggleAutoRotate}
+          size="small"
+        >
+          <RotateRightRoundedIcon fontSize="small" />
+        </IconButton>
 
-      <ToolbarButton
-        active={showGrid}
-        onClick={toggleGrid}
-        label="Toggle grid"
-      >
-        <Grid3x3 className="w-4 h-4" />
-      </ToolbarButton>
-    </div>
+        <IconButton
+          aria-label="Toggle grid"
+          color={showGrid ? 'primary' : 'default'}
+          onClick={toggleGrid}
+          size="small"
+        >
+          <GridOnRoundedIcon fontSize="small" />
+        </IconButton>
+
+        <IconButton
+          aria-label="Toggle model stats"
+          color={showStats ? 'primary' : 'default'}
+          onClick={toggleStats}
+          size="small"
+        >
+          <QueryStatsRoundedIcon fontSize="small" />
+        </IconButton>
+
+        <IconButton
+          aria-label="Change background"
+          color={backgroundPreset === 'soft' ? 'default' : 'primary'}
+          onClick={cycleBackgroundPreset}
+          size="small"
+        >
+          <PaletteRoundedIcon fontSize="small" />
+        </IconButton>
+
+        <IconButton
+          aria-label="Reset camera"
+          onClick={requestCameraReset}
+          size="small"
+        >
+          <CenterFocusStrongRoundedIcon fontSize="small" />
+        </IconButton>
+      </Stack>
+    </Paper>
   )
 }

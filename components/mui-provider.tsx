@@ -1,0 +1,76 @@
+'use client'
+
+import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
+import { ReactNode, useMemo } from 'react'
+
+type MuiProviderProps = {
+  children: ReactNode
+}
+
+export function MuiProvider({ children }: MuiProviderProps) {
+  const theme = useMemo(
+    () =>
+      createTheme({
+        palette: {
+          mode: 'light',
+          primary: {
+            main: '#0b0b0b',
+            contrastText: '#ffffff',
+          },
+          text: {
+            primary: '#0b0b0b',
+            secondary: '#4a4a4a',
+          },
+          divider: '#141414',
+          background: {
+            default: '#ffffff',
+            paper: '#ffffff',
+          },
+        },
+        shape: {
+          borderRadius: 6,
+        },
+        typography: {
+          fontFamily: 'Geist, Arial, sans-serif',
+          button: {
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            fontWeight: 700,
+          },
+        },
+        components: {
+          MuiPaper: {
+            styleOverrides: {
+              root: {
+                border: '1px solid #141414',
+                boxShadow: 'none',
+              },
+            },
+          },
+          MuiCard: {
+            styleOverrides: {
+              root: {
+                border: '1px solid #141414',
+                boxShadow: 'none',
+              },
+            },
+          },
+          MuiButton: {
+            styleOverrides: {
+              root: {
+                borderWidth: 1.5,
+              },
+            },
+          },
+        },
+      }),
+    []
+  )
+
+  return (
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      {children}
+    </ThemeProvider>
+  )
+}
