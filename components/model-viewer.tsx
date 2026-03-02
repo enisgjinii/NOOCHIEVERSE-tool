@@ -39,14 +39,31 @@ function Model({
     return clone
   }, [scene])
 
-  const toonGradient = useMemo(() => {
-    // 3-step cel shade: deep shadow | mid | full bright
+  const toonGradient3 = useMemo(() => {
     const data = new Uint8Array([40, 180, 255])
-    const gradient = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
-    gradient.needsUpdate = true
-    gradient.magFilter = THREE.NearestFilter
-    gradient.minFilter = THREE.NearestFilter
-    return gradient
+    const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
+    tex.needsUpdate = true
+    tex.magFilter = THREE.NearestFilter
+    tex.minFilter = THREE.NearestFilter
+    return tex
+  }, [])
+
+  const toonGradient2 = useMemo(() => {
+    const data = new Uint8Array([0, 255])
+    const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
+    tex.needsUpdate = true
+    tex.magFilter = THREE.NearestFilter
+    tex.minFilter = THREE.NearestFilter
+    return tex
+  }, [])
+
+  const toonGradient4 = useMemo(() => {
+    const data = new Uint8Array([20, 80, 160, 255])
+    const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
+    tex.needsUpdate = true
+    tex.magFilter = THREE.NearestFilter
+    tex.minFilter = THREE.NearestFilter
+    return tex
   }, [])
 
   useEffect(() => {
@@ -66,20 +83,83 @@ function Model({
 
         if (viewMode === 'normals') {
           child.material = new THREE.MeshNormalMaterial()
-        } else {
+        } else if (viewMode === 'silhouette') {
+          child.material = new THREE.MeshBasicMaterial({ color: '#000000' })
+        } else if (viewMode === 'charcoal') {
+          child.material = new THREE.MeshLambertMaterial({ color: '#c8c8c8', emissive: '#1a1a1a' })
+        } else if (viewMode === 'clay') {
+          child.material = new THREE.MeshPhongMaterial({
+            color: '#e0e0e0',
+            specular: '#555555',
+            shininess: 30,
+            emissive: '#0a0a0a',
+          })
+        } else if (viewMode === 'xray') {
+          child.material = new THREE.MeshBasicMaterial({
+            color: '#ffffff',
+            transparent: true,
+            opacity: 0.18,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+          // X-Ray always shows edges
+          const edges = new THREE.EdgesGeometry(child.geometry, 20)
+          const edgeLines = new THREE.LineSegments(
+            edges,
+            new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 })
+          )
+          edgeLines.userData.__edgeOverlay = true
+          edgeLines.renderOrder = 2
+          child.add(edgeLines)
+        } else if (viewMode === 'wireframe') {
           child.material = new THREE.MeshToonMaterial({
             color: '#ffffff',
-            wireframe: viewMode === 'wireframe',
+            wireframe: true,
             emissive: '#000000',
             emissiveIntensity: 0,
-            gradientMap: toonGradient,
+            gradientMap: toonGradient3,
+          })
+        } else if (viewMode === 'contour') {
+          child.material = new THREE.MeshBasicMaterial({
+            color: '#000000',
+            wireframe: true,
+            wireframeLinewidth: 1,
+          })
+        } else {
+          // Toon-based modes: cel, ink, manga, sketch, stencil
+          let gradientMap = toonGradient3
+          let edgeThreshold = 15
+          let showEdges = true
+          let edgeColor = '#000000'
+
+          if (viewMode === 'ink') {
+            gradientMap = toonGradient2
+            edgeThreshold = 10
+          } else if (viewMode === 'manga') {
+            gradientMap = toonGradient4
+            edgeThreshold = 18
+          } else if (viewMode === 'sketch') {
+            gradientMap = toonGradient3
+            edgeThreshold = 8
+          } else if (viewMode === 'stencil') {
+            gradientMap = toonGradient2
+            edgeThreshold = 12
+          }
+          // cel is the default toonGradient3/15
+
+          child.material = new THREE.MeshToonMaterial({
+            color: '#ffffff',
+            wireframe: false,
+            emissive: '#000000',
+            emissiveIntensity: 0,
+            gradientMap,
           })
 
-          if (viewMode === 'solid') {
-            const edges = new THREE.EdgesGeometry(child.geometry, 15)
+          if (showEdges) {
+            const edges = new THREE.EdgesGeometry(child.geometry, edgeThreshold)
             const edgeLines = new THREE.LineSegments(
               edges,
-              new THREE.LineBasicMaterial({ color: '#000000' })
+              new THREE.LineBasicMaterial({ color: edgeColor })
             )
             edgeLines.userData.__edgeOverlay = true
             edgeLines.renderOrder = 2
@@ -88,7 +168,7 @@ function Model({
         }
       }
     })
-  }, [clonedScene, viewMode, toonGradient])
+  }, [clonedScene, viewMode, toonGradient2, toonGradient3, toonGradient4])
 
   // Auto-size, auto-center, auto-place on ground
   useEffect(() => {

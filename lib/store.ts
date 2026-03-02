@@ -1,6 +1,19 @@
 import { create } from 'zustand'
 
-export type ViewMode = 'wireframe' | 'solid' | 'normals'
+export type ViewMode =
+  | 'cel'
+  | 'ink'
+  | 'manga'
+  | 'sketch'
+  | 'stencil'
+  | 'charcoal'
+  | 'clay'
+  | 'silhouette'
+  | 'xray'
+  | 'wireframe'
+  | 'contour'
+  | 'normals'
+
 export type BackgroundPreset = 'light' | 'soft' | 'dark'
 
 interface ModelStats {
@@ -39,7 +52,7 @@ export const useModelStore = create<ModelState>((set) => ({
   modelUrl: null,
   fileName: null,
   isLoading: false,
-  viewMode: 'solid',
+  viewMode: 'cel',
   autoRotate: true,
   showGrid: true,
   showStats: true,

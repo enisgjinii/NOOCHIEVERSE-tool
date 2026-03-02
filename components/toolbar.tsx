@@ -3,18 +3,32 @@
 import { useModelStore, type ViewMode } from '@/lib/store'
 import RotateRightRoundedIcon from '@mui/icons-material/RotateRightRounded'
 import GridOnRoundedIcon from '@mui/icons-material/GridOnRounded'
-import ViewInArRoundedIcon from '@mui/icons-material/ViewInArRounded'
-import PolylineRoundedIcon from '@mui/icons-material/PolylineRounded'
-import TextureRoundedIcon from '@mui/icons-material/TextureRounded'
 import CenterFocusStrongRoundedIcon from '@mui/icons-material/CenterFocusStrongRounded'
 import PaletteRoundedIcon from '@mui/icons-material/PaletteRounded'
 import QueryStatsRoundedIcon from '@mui/icons-material/QueryStatsRounded'
-import { Divider, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material'
+import {
+  Divider,
+  IconButton,
+  Paper,
+  Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
+} from '@mui/material'
 
-const viewModeConfig: { mode: ViewMode; icon: React.ElementType; label: string }[] = [
-  { mode: 'solid', icon: ViewInArRoundedIcon, label: 'Solid' },
-  { mode: 'wireframe', icon: PolylineRoundedIcon, label: 'Wireframe' },
-  { mode: 'normals', icon: TextureRoundedIcon, label: 'Normals' },
+const viewModes: { mode: ViewMode; label: string; tip: string }[] = [
+  { mode: 'cel', label: 'CEL', tip: 'Cel-shaded toon' },
+  { mode: 'ink', label: 'INK', tip: 'High-contrast ink' },
+  { mode: 'manga', label: 'MNG', tip: 'Manga 4-step shade' },
+  { mode: 'sketch', label: 'SKT', tip: 'Pencil sketch edges' },
+  { mode: 'stencil', label: 'STN', tip: 'Stencil / thick outlines' },
+  { mode: 'charcoal', label: 'CHR', tip: 'Charcoal soft shade' },
+  { mode: 'clay', label: 'CLY', tip: 'Clay matte render' },
+  { mode: 'silhouette', label: 'SIL', tip: 'Black silhouette' },
+  { mode: 'xray', label: 'X-R', tip: 'X-Ray transparent' },
+  { mode: 'wireframe', label: 'WIR', tip: 'Wireframe' },
+  { mode: 'contour', label: 'CTR', tip: 'Contour / blueprint' },
+  { mode: 'normals', label: 'NRM', tip: 'Normal map colors' },
 ]
 
 export function Toolbar() {
@@ -33,7 +47,7 @@ export function Toolbar() {
   } = useModelStore()
 
   return (
-    <Paper elevation={1} sx={{ px: 1, py: 0.75, borderRadius: 2 }}>
+    <Paper elevation={1} sx={{ px: 1, py: 0.75, borderRadius: 2, maxWidth: '100%' }}>
       <Stack direction="row" spacing={1} alignItems="center">
         <ToggleButtonGroup
           exclusive
@@ -43,11 +57,25 @@ export function Toolbar() {
             if (value) setViewMode(value)
           }}
           aria-label="View mode"
+          sx={{
+            flexWrap: 'wrap',
+            gap: 0.25,
+            '& .MuiToggleButton-root': {
+              fontSize: '0.65rem',
+              fontWeight: 700,
+              letterSpacing: 0.6,
+              px: 1,
+              py: 0.4,
+              lineHeight: 1.4,
+            },
+          }}
         >
-          {viewModeConfig.map(({ mode, icon: Icon, label }) => (
-            <ToggleButton key={mode} value={mode} aria-label={label}>
-              <Icon fontSize="small" />
-            </ToggleButton>
+          {viewModes.map(({ mode, label, tip }) => (
+            <Tooltip key={mode} title={tip} arrow>
+              <ToggleButton value={mode} aria-label={tip}>
+                {label}
+              </ToggleButton>
+            </Tooltip>
           ))}
         </ToggleButtonGroup>
 
