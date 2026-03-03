@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 export type ViewMode =
+  | 'noochieverse'
   | 'cel'
   | 'ink'
   | 'manga'
@@ -52,7 +53,7 @@ export const useModelStore = create<ModelState>((set) => ({
   modelUrl: null,
   fileName: null,
   isLoading: false,
-  viewMode: 'cel',
+  viewMode: 'noochieverse',
   autoRotate: true,
   showGrid: true,
   showStats: true,

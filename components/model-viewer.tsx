@@ -1,8 +1,10 @@
 'use client'
 
 import { Suspense, useRef, useEffect, useMemo, useCallback } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useGLTF, Grid } from '@react-three/drei'
+import { EffectComposer } from '@react-three/postprocessing'
+import { NoochiverseEffect } from '@/lib/effects/noochieverse-effect'
 import * as THREE from 'three'
 import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { useModelStore } from '@/lib/store'
@@ -83,6 +85,14 @@ function Model({
 
         if (viewMode === 'normals') {
           child.material = new THREE.MeshNormalMaterial()
+        } else if (viewMode === 'noochieverse') {
+          /* Flat white — no lighting dependency at all.
+             The post-FX shader detects edges from geometry silhouettes
+             against the white background. This ensures the model is
+             always bright and never produces the dark-fill artifacts. */
+          child.material = new THREE.MeshBasicMaterial({
+            color: '#f0f0f0',
+          })
         } else if (viewMode === 'silhouette') {
           child.material = new THREE.MeshBasicMaterial({ color: '#000000' })
         } else if (viewMode === 'charcoal') {
@@ -264,6 +274,47 @@ function Model({
   )
 }
 
+/** Post-processing wrapper — only active in Noochieverse mode */
+function NoochiversePostFX() {
+  const viewMode = useModelStore((s) => s.viewMode)
+  if (viewMode !== 'noochieverse') return null
+
+  return (
+    <EffectComposer>
+      <NoochiverseEffect
+        lineWeight={1.5}
+        fillOpacity={0.3}
+      />
+    </EffectComposer>
+  )
+}
+
+/** Forces the Three.js scene clear-color to white in Noochieverse mode
+ *  so the framebuffer background is white (not black). */
+function SceneBackground() {
+  const viewMode = useModelStore((s) => s.viewMode)
+  const backgroundPreset = useModelStore((s) => s.backgroundPreset)
+
+  /* We need useFrame's parent (the Canvas) to have mounted so
+     useThree works, but we can just use a primitive scene prop. */
+  const { scene } = useThree()
+
+  useEffect(() => {
+    if (viewMode === 'noochieverse') {
+      scene.background = new THREE.Color('#ffffff')
+    } else {
+      const presetColors: Record<string, string> = {
+        light: '#ffffff',
+        soft: '#f2f2f2',
+        dark: '#121212',
+      }
+      scene.background = new THREE.Color(presetColors[backgroundPreset] ?? '#f2f2f2')
+    }
+  }, [viewMode, backgroundPreset, scene])
+
+  return null
+}
+
 function SceneGrid() {
   const showGrid = useModelStore((s) => s.showGrid)
   if (!showGrid) return null
@@ -300,7 +351,7 @@ function AutoRotate() {
 }
 
 export function ModelViewer() {
-  const { modelUrl, isLoading, cameraResetTick, backgroundPreset } = useModelStore()
+  const { modelUrl, isLoading, cameraResetTick, backgroundPreset, viewMode } = useModelStore()
   const controlsRef = useRef<any>(null)
 
   const setCameraFromFit = useCallback((center: THREE.Vector3, radius: number) => {
@@ -334,6 +385,12 @@ export function ModelViewer() {
     dark: '#121212',
   }
 
+  /* Noochieverse always renders on pure white */
+  const bgColor =
+    viewMode === 'noochieverse'
+      ? '#ffffff'
+      : backgroundByPreset[backgroundPreset]
+
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
       {isLoading && <LoadingSpinner />}
@@ -344,17 +401,27 @@ export function ModelViewer() {
           toneMapping: THREE.NoToneMapping,
           toneMappingExposure: 1,
         }}
-        style={{ background: backgroundByPreset[backgroundPreset] }}
+        style={{ background: bgColor }}
       >
         <Suspense fallback={null}>
-          {/* Low ambient so shadows stay dark, key light drives the toon bands */}
-          <ambientLight intensity={0.12} />
-          <directionalLight position={[4, 6, 3]} intensity={1.6} color="#ffffff" />
-          <directionalLight position={[-3, 2, -2]} intensity={0.25} color="#ffffff" />
+          <SceneBackground />
+
+          {/* Lighting — boosted in Noochieverse mode for clear edge detection */}
+          <ambientLight intensity={viewMode === 'noochieverse' ? 0.5 : 0.12} />
+          <directionalLight
+            position={[4, 6, 3]}
+            intensity={viewMode === 'noochieverse' ? 2.0 : 1.6}
+            color="#ffffff"
+          />
+          <directionalLight
+            position={[-3, 2, -2]}
+            intensity={viewMode === 'noochieverse' ? 0.8 : 0.25}
+            color="#ffffff"
+          />
 
           <Model url={modelUrl} onFit={setCameraFromFit} />
 
-          <SceneGrid />
+          {viewMode !== 'noochieverse' && <SceneGrid />}
           <AutoRotate />
 
           {/* No environment IBL — it adds grey wash to toon materials */}
@@ -368,6 +435,8 @@ export function ModelViewer() {
             maxDistance={20}
             enablePan
           />
+
+          <NoochiversePostFX />
         </Suspense>
       </Canvas>
     </Box>

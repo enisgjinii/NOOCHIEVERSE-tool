@@ -31,6 +31,9 @@ const viewModes: { mode: ViewMode; label: string; tip: string }[] = [
   { mode: 'normals', label: 'NRM', tip: 'Normal map colors' },
 ]
 
+/** The featured Noochieverse art-style mode */
+const NOOCHIEVERSE_MODE = { mode: 'noochieverse' as ViewMode, label: 'NOOCHIEVERSE', tip: 'Hand-drawn ink illustration style' }
+
 export function Toolbar() {
   const {
     viewMode,
@@ -48,8 +51,39 @@ export function Toolbar() {
 
   return (
     <Box sx={{ display: 'flex', borderRadius: 2, border: '1px solid rgba(255,255,255,0.08)', overflow: 'hidden' }}>
-      {/* Left Side: View Modes Grid */}
+      {/* Left Side: View Modes */}
       <Box sx={{ p: 0.75, flex: 1 }}>
+        {/* ── Featured: Noochieverse mode ── */}
+        <Tooltip title={NOOCHIEVERSE_MODE.tip} arrow placement="top">
+          <ToggleButton
+            value={NOOCHIEVERSE_MODE.mode}
+            selected={viewMode === 'noochieverse'}
+            onChange={() => setViewMode('noochieverse')}
+            aria-label={NOOCHIEVERSE_MODE.tip}
+            sx={{
+              width: '100%',
+              mb: 0.6,
+              border: viewMode === 'noochieverse'
+                ? '1.5px solid rgba(255,255,255,0.45) !important'
+                : '1px solid rgba(255,255,255,0.15) !important',
+              borderRadius: '5px !important',
+              fontSize: '0.56rem',
+              fontWeight: 800,
+              letterSpacing: 1.2,
+              py: 0.55,
+              color: viewMode === 'noochieverse' ? '#ffffff' : 'rgba(255,255,255,0.55)',
+              bgcolor: viewMode === 'noochieverse' ? 'rgba(255,255,255,0.12)' : 'transparent',
+              '&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+            }}
+          >
+            ✦ {NOOCHIEVERSE_MODE.label}
+          </ToggleButton>
+        </Tooltip>
+
+        {/* Separator */}
+        <Divider sx={{ borderColor: 'rgba(255,255,255,0.06)', mb: 0.6 }} />
+
+        {/* ── Technical preview modes ── */}
         <ToggleButtonGroup
           exclusive
           value={viewMode}
