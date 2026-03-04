@@ -86,12 +86,17 @@ function Model({
         if (viewMode === 'normals') {
           child.material = new THREE.MeshNormalMaterial()
         } else if (viewMode === 'noochieverse') {
-          /* Flat white — no lighting dependency at all.
-             The post-FX shader detects edges from geometry silhouettes
-             against the white background. This ensures the model is
-             always bright and never produces the dark-fill artifacts. */
-          child.material = new THREE.MeshBasicMaterial({
-            color: '#f0f0f0',
+          /* Preserve original texture/color info for detail detection.
+             MeshToonMaterial with the original albedo map creates luminance
+             variation that the post-FX Sobel filter uses to detect internal
+             detail edges (eyes, mouth, creases, clothing seams, etc.). */
+          const origMat = Array.isArray(child.material) ? child.material[0] : child.material
+          const origMap = (origMat as any)?.map || null
+          const origColor = (origMat as any)?.color?.clone?.() || new THREE.Color('#ffffff')
+          child.material = new THREE.MeshToonMaterial({
+            color: origColor,
+            map: origMap,
+            gradientMap: toonGradient3,
           })
         } else if (viewMode === 'silhouette') {
           child.material = new THREE.MeshBasicMaterial({ color: '#000000' })
@@ -274,16 +279,30 @@ function Model({
   )
 }
 
-/** Post-processing wrapper — only active in Noochieverse mode */
+/** Post-processing wrapper — active in Noochieverse mode OR when outline is toggled on */
 function NoochiversePostFX() {
   const viewMode = useModelStore((s) => s.viewMode)
-  if (viewMode !== 'noochieverse') return null
+  const outlineEnabled = useModelStore((s) => s.outlineEnabled)
+  const outlineWeight = useModelStore((s) => s.outlineWeight)
+  const detailLevel = useModelStore((s) => s.detailLevel)
+  const toonShadeSteps = useModelStore((s) => s.toonShadeSteps)
+
+  const isNoochieverse = viewMode === 'noochieverse'
+
+  // Render post-FX in Noochieverse mode OR when outline is toggled on
+  if (!isNoochieverse && !outlineEnabled) return null
+
+  // In outline-only mode: full scene colour preservation, no paper fill
+  const effectDetail = isNoochieverse ? detailLevel : 1.0
+  const fillOpacity = isNoochieverse ? 0.3 : 0.0
 
   return (
     <EffectComposer>
       <NoochiverseEffect
-        lineWeight={1.5}
-        fillOpacity={0.3}
+        lineWeight={outlineWeight}
+        fillOpacity={fillOpacity}
+        detailPreserve={effectDetail}
+        toonSteps={toonShadeSteps}
       />
     </EffectComposer>
   )

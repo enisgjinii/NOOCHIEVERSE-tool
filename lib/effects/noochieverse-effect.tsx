@@ -20,6 +20,8 @@ import { Uniform } from 'three'
 const fragmentShader = /* glsl */ `
   uniform float uLineWeight;
   uniform float uFillOpacity;
+  uniform float uDetailPreserve;
+  uniform float uToonSteps;
 
   /* ── helpers ──────────────────────────────────── */
 
@@ -48,8 +50,7 @@ const fragmentShader = /* glsl */ `
     return length(vec2(gx, gy));
   }
 
-  /* ── Depth-based edge detection (from luminance) ── */
-  /* Laplacian detects edges the Sobel might miss on flat surfaces */
+  /* ── Laplacian edge detection ────────────────── */
   float laplacian(vec2 uv, vec2 px) {
     float c  = sampleLuma(uv);
     float t  = sampleLuma(uv + vec2( 0.0, -1.0) * px);
@@ -59,38 +60,64 @@ const fragmentShader = /* glsl */ `
     return abs(t + b + l + r - 4.0 * c);
   }
 
+  /* ── Colour-aware edge detection ─────────────── */
+  /* Catches edges that luminance alone misses
+     (e.g. coloured eyes on similar-brightness skin) */
+  vec3 sampleRGB(vec2 uv) {
+    return texture2D(inputBuffer, uv).rgb;
+  }
+
+  float colorEdge(vec2 uv, vec2 px) {
+    vec3 c  = sampleRGB(uv);
+    vec3 t  = sampleRGB(uv + vec2( 0.0, -1.0) * px);
+    vec3 b  = sampleRGB(uv + vec2( 0.0,  1.0) * px);
+    vec3 l  = sampleRGB(uv + vec2(-1.0,  0.0) * px);
+    vec3 r  = sampleRGB(uv + vec2( 1.0,  0.0) * px);
+    float diff = length(t - b) + length(l - r);
+    return diff * 0.5;
+  }
+
   /* ── main ────────────────────────────────────── */
 
   void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
     vec2 px = 1.0 / resolution;
-    float lum = luma(inputColor.rgb);
+    vec3 origColor = inputColor.rgb;
+    float lum = luma(origColor);
 
-    /* ── EDGES — the primary visual ────────────── */
-    /* Multi-scale Sobel for consistent line weight */
+    /* ── EDGES — multi-method detection ────────── */
     float e1 = sobel(uv, px * 1.0);
     float e2 = sobel(uv, px * 2.0);
     float e3 = laplacian(uv, px * 1.5);
-    float rawEdge = max(max(e1, e2 * 0.5), e3 * 0.8);
+    float e4 = colorEdge(uv, px * 1.2);
+    float rawEdge = max(max(e1, e2 * 0.5), max(e3 * 0.8, e4 * 0.6));
 
     /* Sharp threshold → clean black lines */
     float edge = smoothstep(0.02, 0.02 + 0.08 / uLineWeight, rawEdge);
 
-    /* ── VERY SUBTLE shadow fill ───────────────── */
-    /* Only the darkest recesses get a gentle grey, not black */
+    /* ── BASE COLOUR — paper ↔ scene blend ─────── */
+    vec3 paper = vec3(0.98);
+    vec3 sceneColor = origColor;
+
+    /* ── OPTIONAL TOON QUANTIZATION ────────────── */
+    if (uToonSteps >= 2.0) {
+      float steps = uToonSteps;
+      float quantized = floor(lum * steps + 0.5) / steps;
+      float ratio = quantized / max(lum, 0.01);
+      sceneColor = clamp(sceneColor * ratio, 0.0, 1.0);
+    }
+
+    vec3 baseColor = mix(paper, sceneColor, uDetailPreserve);
+
+    /* ── SHADOW FILL (fades as detail increases) ── */
     float shadow = 1.0 - lum;
-    /* Only kick in for genuinely dark pixels (shadow > 0.7) */
-    float fill = smoothstep(0.7, 0.95, shadow) * uFillOpacity;
+    float fillStrength = smoothstep(0.7, 0.95, shadow)
+                       * uFillOpacity
+                       * (1.0 - uDetailPreserve * 0.8);
 
     /* ── COMPOSITE ────────────────────────────── */
-    /* Edges are black (0.02), fill is a light grey (0.6) */
-    float paper = 0.98;
-    vec3 paperColor = vec3(paper);
-    vec3 inkColor = vec3(0.02);
-    vec3 fillColor = vec3(0.6);
-
-    vec3 result = paperColor;
-    result = mix(result, fillColor, fill);
-    result = mix(result, inkColor, edge);
+    vec3 result = baseColor;
+    result = mix(result, vec3(0.55), fillStrength);
+    result = mix(result, vec3(0.02), edge);
 
     outputColor = vec4(result, 1.0);
   }
@@ -101,6 +128,8 @@ const fragmentShader = /* glsl */ `
 interface NoochiverseEffectOptions {
   lineWeight?: number
   fillOpacity?: number
+  detailPreserve?: number
+  toonSteps?: number
 }
 
 /* ── Effect class ──────────────────────────────── */
@@ -109,12 +138,16 @@ class NoochiverseEffectImpl extends Effect {
   constructor({
     lineWeight = 1.5,
     fillOpacity = 0.3,
+    detailPreserve = 0.35,
+    toonSteps = 0,
   }: NoochiverseEffectOptions = {}) {
     super('NoochiverseEffect', fragmentShader, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map<string, Uniform>([
         ['uLineWeight', new Uniform(lineWeight)],
         ['uFillOpacity', new Uniform(fillOpacity)],
+        ['uDetailPreserve', new Uniform(detailPreserve)],
+        ['uToonSteps', new Uniform(toonSteps)],
       ]),
     })
   }
@@ -126,7 +159,7 @@ export const NoochiverseEffect = forwardRef<Effect, NoochiverseEffectOptions>(
   (props, ref) => {
     const effect = useMemo(
       () => new NoochiverseEffectImpl(props),
-      [props.lineWeight, props.fillOpacity],
+      [props.lineWeight, props.fillOpacity, props.detailPreserve, props.toonSteps],
     )
     return <primitive ref={ref} object={effect} dispose={null} />
   },

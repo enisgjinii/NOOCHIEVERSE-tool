@@ -42,8 +42,21 @@ export default function Page() {
     return Math.min(score, 100)
   }, [autoRotate, modelUrl, showGrid, showStats])
 
+  const handleUpload = (file: File) => {
+    const { setModel, clearModel, setError } = useModelStore.getState()
+    const validExtensions = ['.glb', '.gltf']
+    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
+    if (!validExtensions.includes(ext)) {
+      setError('Please upload a .glb or .gltf file')
+      return
+    }
+    clearModel()
+    const url = URL.createObjectURL(file)
+    setModel(url, file.name)
+  }
+
   return (
-    <Box component="main" sx={{ position: 'relative', height: '100vh', width: '100%', overflow: 'hidden' }}>
+    <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden' }}>
       <ModelViewer />
 
       {!modelUrl && <DropZone />}
@@ -54,39 +67,75 @@ export default function Page() {
         message={error}
       />
 
-      {/* Floating toggle button for sidebar */}
       {modelUrl && !panelOpen && (
         <Fab
-          size="small"
+          size="medium"
           onClick={() => setPanelOpen(true)}
           sx={{
             position: 'absolute',
-            top: 16,
-            right: 16,
+            top: 20,
+            right: 20,
             zIndex: 20,
-            bgcolor: 'rgba(10, 10, 10, 0.85)',
+            bgcolor: 'rgba(10, 10, 10, 0.82)',
             color: '#ffffff',
-            backdropFilter: 'blur(12px)',
+            border: '1px solid rgba(255,255,255,0.12)',
+            backdropFilter: 'blur(16px)',
             '&:hover': { bgcolor: 'rgba(10, 10, 10, 0.95)' },
           }}
         >
-          <MenuRoundedIcon fontSize="small" />
+          <MenuRoundedIcon />
         </Fab>
       )}
 
-      {/* Dark Floating Sidebar */}
+      {modelUrl && (
+        <Stack
+          direction="row"
+          spacing={1}
+          alignItems="center"
+          sx={{
+            position: 'absolute',
+            top: 20,
+            left: 20,
+            zIndex: 12,
+            px: 1.5,
+            py: 1,
+            borderRadius: 3,
+            border: '1px solid rgba(255,255,255,0.12)',
+            bgcolor: 'rgba(8,8,8,0.68)',
+            backdropFilter: 'blur(18px)',
+            color: '#fff',
+          }}
+        >
+          <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, textTransform: 'uppercase' }}>
+            Noochieverse Studio
+          </Typography>
+          <Chip
+            size="small"
+            label={`${explorationScore}%`}
+            sx={{
+              height: 20,
+              borderRadius: 1.5,
+              border: '1px solid rgba(255,255,255,0.18)',
+              bgcolor: 'rgba(255,255,255,0.08)',
+              color: '#fff',
+              fontWeight: 700,
+              fontSize: '0.65rem',
+            }}
+          />
+        </Stack>
+      )}
+
       {modelUrl && panelOpen && (
         <Box
           sx={{
             position: 'absolute',
-            top: { xs: 'auto', sm: 0 },
-            right: 0,
-            bottom: 0,
-            left: { xs: 0, sm: 'auto' },
+            top: { xs: 'auto', md: 14 },
+            right: { xs: 8, md: 14 },
+            bottom: { xs: 8, md: 14 },
+            left: { xs: 8, md: 'auto' },
             zIndex: 10,
-            p: { xs: 1, sm: 1.5 },
-            width: { xs: '100%', sm: 340 },
-            maxHeight: { xs: '55vh', sm: '100%' },
+            width: { xs: 'auto', md: 390 },
+            maxHeight: { xs: '68vh', md: 'calc(100dvh - 28px)' },
             display: 'flex',
             pointerEvents: 'none',
           }}
@@ -94,134 +143,148 @@ export default function Page() {
           <Box
             sx={{
               width: '100%',
-              p: 2,
+              p: 2.2,
               display: 'flex',
               flexDirection: 'column',
-              gap: 1.5,
+              gap: 1.3,
               overflowY: 'auto',
               pointerEvents: 'auto',
-              bgcolor: 'rgba(10, 10, 10, 0.82)',
-              backdropFilter: 'blur(24px)',
-              WebkitBackdropFilter: 'blur(24px)',
-              borderRadius: 3,
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              bgcolor: 'rgba(10, 10, 10, 0.78)',
+              backdropFilter: 'blur(22px)',
+              WebkitBackdropFilter: 'blur(22px)',
+              borderRadius: 4,
+              border: '1px solid rgba(255, 255, 255, 0.11)',
               color: '#ffffff',
-              '&::-webkit-scrollbar': { width: 4 },
+              boxShadow: '0 30px 70px rgba(0,0,0,0.45)',
+              '&::-webkit-scrollbar': { width: 5 },
               '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
-              '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.15)', borderRadius: 2 },
+              '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.2)', borderRadius: 2 },
             }}
           >
-            {/* Header */}
             <Stack direction="row" alignItems="center" justifyContent="space-between">
-              <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.2, color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', fontSize: '0.6rem' }}>
-                NOOCHIEVERSE
-              </Typography>
-              <IconButton size="small" onClick={() => setPanelOpen(false)} sx={{ color: 'rgba(255,255,255,0.4)', '&:hover': { color: '#fff' } }}>
+              <Stack spacing={0.2}>
+                <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, color: 'rgba(255,255,255,0.66)', textTransform: 'uppercase', fontSize: '0.63rem' }}>
+                  Noochieverse
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.66rem' }}>
+                  Real-time fragment viewer
+                </Typography>
+              </Stack>
+
+              <IconButton
+                size="small"
+                onClick={() => setPanelOpen(false)}
+                sx={{
+                  color: 'rgba(255,255,255,0.5)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  borderRadius: 2,
+                  '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.08)' },
+                }}
+              >
                 <CloseRoundedIcon sx={{ fontSize: 16 }} />
               </IconButton>
             </Stack>
 
-            {/* Model Info */}
             <ModelInfo />
 
-            {/* Toolbar */}
             <Toolbar />
 
-            {/* Stats Section */}
-            <Stack spacing={1.5} sx={{ mt: 0.5 }}>
-              <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.5, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase', fontSize: '0.55rem' }}>
-                WORLD PROTOCOL
-              </Typography>
+            <Box
+              sx={{
+                border: '1px solid rgba(255,255,255,0.1)',
+                bgcolor: 'rgba(255,255,255,0.03)',
+                borderRadius: 3,
+                p: 1.2,
+              }}
+            >
+              <Stack spacing={1}>
+                <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.2, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', fontSize: '0.6rem' }}>
+                  Runtime Stats
+                </Typography>
 
-              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.55)', lineHeight: 1.6, fontSize: '0.7rem' }}>
-                High-performance interactive WebGL world. Monochrome exploration is the core brand mechanic.
-              </Typography>
-
-              <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                <Chip
-                  size="small"
-                  label={backgroundPreset.toUpperCase()}
-                  sx={{
-                    height: 22,
-                    fontSize: '0.6rem',
-                    fontWeight: 700,
-                    bgcolor: 'rgba(255,255,255,0.06)',
-                    color: 'rgba(255,255,255,0.6)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                  }}
-                />
-                <Chip
-                  size="small"
-                  label={`${modelStats?.meshes ?? 0} meshes`}
-                  sx={{
-                    height: 22,
-                    fontSize: '0.6rem',
-                    fontWeight: 700,
-                    bgcolor: 'rgba(255,255,255,0.06)',
-                    color: 'rgba(255,255,255,0.6)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                  }}
-                />
-                <Chip
-                  size="small"
-                  label={`${(modelStats?.triangles ?? 0).toLocaleString()} tris`}
-                  sx={{
-                    height: 22,
-                    fontSize: '0.6rem',
-                    fontWeight: 700,
-                    bgcolor: 'rgba(255,255,255,0.06)',
-                    color: 'rgba(255,255,255,0.6)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                  }}
-                />
-              </Stack>
-
-              {/* Progress */}
-              <Stack spacing={0.5}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: 'rgba(255,255,255,0.7)', fontSize: '0.65rem' }}>
-                    Exploration Readiness
-                  </Typography>
-                  <Typography variant="caption" sx={{ fontWeight: 800, color: '#ffffff', fontSize: '0.7rem' }}>
-                    {explorationScore}%
-                  </Typography>
+                <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                  <Chip
+                    size="small"
+                    label={`BG: ${backgroundPreset.toUpperCase()}`}
+                    sx={{
+                      height: 24,
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      bgcolor: 'rgba(255,255,255,0.06)',
+                      color: 'rgba(255,255,255,0.7)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                    }}
+                  />
+                  <Chip
+                    size="small"
+                    label={`${modelStats?.meshes ?? 0} meshes`}
+                    sx={{
+                      height: 24,
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      bgcolor: 'rgba(255,255,255,0.06)',
+                      color: 'rgba(255,255,255,0.7)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                    }}
+                  />
+                  <Chip
+                    size="small"
+                    label={`${(modelStats?.triangles ?? 0).toLocaleString()} tris`}
+                    sx={{
+                      height: 24,
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      bgcolor: 'rgba(255,255,255,0.06)',
+                      color: 'rgba(255,255,255,0.7)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                    }}
+                  />
                 </Stack>
-                <LinearProgress
-                  variant="determinate"
-                  value={explorationScore}
-                  sx={{
-                    height: 4,
-                    borderRadius: 999,
-                    bgcolor: 'rgba(255,255,255,0.08)',
-                    '& .MuiLinearProgress-bar': {
-                      bgcolor: '#ffffff',
-                      borderRadius: 999,
-                    },
-                  }}
-                />
-              </Stack>
-            </Stack>
 
-            {/* Upload Button */}
+                <Stack spacing={0.5}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'rgba(255,255,255,0.75)', fontSize: '0.68rem' }}>
+                      Exploration Readiness
+                    </Typography>
+                    <Typography variant="caption" sx={{ fontWeight: 900, color: '#ffffff', fontSize: '0.72rem' }}>
+                      {explorationScore}%
+                    </Typography>
+                  </Stack>
+                  <LinearProgress
+                    variant="determinate"
+                    value={explorationScore}
+                    sx={{
+                      height: 6,
+                      borderRadius: 999,
+                      bgcolor: 'rgba(255,255,255,0.1)',
+                      '& .MuiLinearProgress-bar': {
+                        bgcolor: '#ffffff',
+                        borderRadius: 999,
+                      },
+                    }}
+                  />
+                </Stack>
+              </Stack>
+            </Box>
+
             <Button
               variant="contained"
               component="label"
-              startIcon={<CloudUploadRoundedIcon sx={{ fontSize: 16 }} />}
+              startIcon={<CloudUploadRoundedIcon sx={{ fontSize: 18 }} />}
               fullWidth
               sx={{
-                mt: 0.5,
-                py: 1,
-                bgcolor: 'rgba(255,255,255,0.08)',
-                color: 'rgba(255,255,255,0.8)',
-                border: '1px solid rgba(255,255,255,0.1)',
+                py: 1.1,
+                bgcolor: 'rgba(255,255,255,0.1)',
+                color: '#fff',
+                border: '1px solid rgba(255,255,255,0.15)',
                 boxShadow: 'none',
-                borderRadius: 2,
-                fontWeight: 700,
-                fontSize: '0.7rem',
+                borderRadius: 2.5,
+                fontWeight: 800,
+                fontSize: '0.73rem',
                 letterSpacing: 1,
                 textTransform: 'uppercase',
                 '&:hover': {
-                  bgcolor: 'rgba(255,255,255,0.14)',
+                  bgcolor: 'rgba(255,255,255,0.16)',
                   boxShadow: 'none',
                 },
               }}
@@ -232,18 +295,7 @@ export default function Page() {
                 accept=".glb,.gltf"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
-                  if (file) {
-                    const { setModel, clearModel, setError } = useModelStore.getState()
-                    const validExtensions = ['.glb', '.gltf']
-                    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-                    if (!validExtensions.includes(ext)) {
-                      setError('Please upload a .glb or .gltf file')
-                      return
-                    }
-                    clearModel()
-                    const url = URL.createObjectURL(file)
-                    setModel(url, file.name)
-                  }
+                  if (file) handleUpload(file)
                 }}
                 hidden
               />
@@ -253,9 +305,23 @@ export default function Page() {
       )}
 
       {!modelUrl && (
-        <Box sx={{ position: 'absolute', bottom: 32, left: '50%', transform: 'translateX(-50%)' }}>
-          <Typography variant="caption" color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1.1 }}>
-            Black & White / Supports .glb and .gltf
+        <Box sx={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', zIndex: 2 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'rgba(255,255,255,0.65)',
+              textTransform: 'uppercase',
+              letterSpacing: 1.2,
+              fontSize: '0.65rem',
+              px: 1.2,
+              py: 0.5,
+              borderRadius: 99,
+              border: '1px solid rgba(255,255,255,0.15)',
+              bgcolor: 'rgba(8,8,8,0.55)',
+              backdropFilter: 'blur(10px)',
+            }}
+          >
+            Noochieverse Shader Lab · GLB / GLTF
           </Typography>
         </Box>
       )}

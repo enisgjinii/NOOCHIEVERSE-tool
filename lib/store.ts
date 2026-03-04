@@ -36,6 +36,10 @@ interface ModelState {
   modelStats: ModelStats | null
   cameraResetTick: number
   error: string | null
+  outlineEnabled: boolean
+  outlineWeight: number
+  detailLevel: number
+  toonShadeSteps: number
   setModel: (url: string, name: string) => void
   clearModel: () => void
   setLoading: (loading: boolean) => void
@@ -47,6 +51,10 @@ interface ModelState {
   setModelStats: (stats: ModelStats | null) => void
   requestCameraReset: () => void
   setError: (error: string | null) => void
+  toggleOutline: () => void
+  setOutlineWeight: (weight: number) => void
+  setDetailLevel: (level: number) => void
+  setToonShadeSteps: (steps: number) => void
 }
 
 export const useModelStore = create<ModelState>((set) => ({
@@ -61,6 +69,10 @@ export const useModelStore = create<ModelState>((set) => ({
   modelStats: null,
   cameraResetTick: 0,
   error: null,
+  outlineEnabled: false,
+  outlineWeight: 1.5,
+  detailLevel: 0.35,
+  toonShadeSteps: 0,
   setModel: (url, name) =>
     set({ modelUrl: url, fileName: name, error: null, modelStats: null }),
   clearModel: () => {
@@ -90,4 +102,8 @@ export const useModelStore = create<ModelState>((set) => ({
   requestCameraReset: () =>
     set((state) => ({ cameraResetTick: state.cameraResetTick + 1 })),
   setError: (error) => set({ error }),
+  toggleOutline: () => set((state) => ({ outlineEnabled: !state.outlineEnabled })),
+  setOutlineWeight: (weight) => set({ outlineWeight: weight }),
+  setDetailLevel: (level) => set({ detailLevel: level }),
+  setToonShadeSteps: (steps) => set({ toonShadeSteps: steps }),
 }))
