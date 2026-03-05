@@ -91,8 +91,8 @@ const fragmentShader = /* glsl */ `
     float e4 = colorEdge(uv, px * 1.2);
     float rawEdge = max(max(e1, e2 * 0.5), max(e3 * 0.8, e4 * 0.6));
 
-    /* Sharp threshold → clean black lines */
-    float edge = smoothstep(0.02, 0.02 + 0.08 / uLineWeight, rawEdge);
+    /* Sharp threshold — clean black lines (raised floor reduces flat-face noise) */
+    float edge = smoothstep(0.04, 0.04 + 0.08 / uLineWeight, rawEdge);
 
     /* ── BASE COLOUR — paper ↔ scene blend ─────── */
     vec3 paper = vec3(0.98);
@@ -117,7 +117,7 @@ const fragmentShader = /* glsl */ `
     /* ── COMPOSITE ────────────────────────────── */
     vec3 result = baseColor;
     result = mix(result, vec3(0.55), fillStrength);
-    result = mix(result, vec3(0.02), edge);
+    result = mix(result, vec3(0.0), edge);
 
     outputColor = vec4(result, 1.0);
   }

@@ -41,8 +41,9 @@ function Model({
     return clone
   }, [scene])
 
+  /* White / light-grey toon gradients — bright palette, black outlines only */
   const toonGradient3 = useMemo(() => {
-    const data = new Uint8Array([40, 180, 255])
+    const data = new Uint8Array([180, 220, 255])
     const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
     tex.needsUpdate = true
     tex.magFilter = THREE.NearestFilter
@@ -51,7 +52,7 @@ function Model({
   }, [])
 
   const toonGradient2 = useMemo(() => {
-    const data = new Uint8Array([0, 255])
+    const data = new Uint8Array([200, 255])
     const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
     tex.needsUpdate = true
     tex.magFilter = THREE.NearestFilter
@@ -60,7 +61,17 @@ function Model({
   }, [])
 
   const toonGradient4 = useMemo(() => {
-    const data = new Uint8Array([20, 80, 160, 255])
+    const data = new Uint8Array([160, 195, 230, 255])
+    const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
+    tex.needsUpdate = true
+    tex.magFilter = THREE.NearestFilter
+    tex.minFilter = THREE.NearestFilter
+    return tex
+  }, [])
+
+  /* Clay gradient — pure white to ~10% grey */
+  const clayGradient = useMemo(() => {
+    const data = new Uint8Array([230, 255])
     const tex = new THREE.DataTexture(data, data.length, 1, THREE.RedFormat)
     tex.needsUpdate = true
     tex.magFilter = THREE.NearestFilter
@@ -103,11 +114,9 @@ function Model({
         } else if (viewMode === 'charcoal') {
           child.material = new THREE.MeshLambertMaterial({ color: '#c8c8c8', emissive: '#1a1a1a' })
         } else if (viewMode === 'clay') {
-          child.material = new THREE.MeshPhongMaterial({
-            color: '#e0e0e0',
-            specular: '#555555',
-            shininess: 30,
-            emissive: '#0a0a0a',
+          child.material = new THREE.MeshToonMaterial({
+            color: '#ffffff',
+            gradientMap: clayGradient,
           })
         } else if (viewMode === 'xray') {
           child.material = new THREE.MeshBasicMaterial({
@@ -200,7 +209,7 @@ function Model({
         }
       }
     })
-  }, [clonedScene, viewMode, toonGradient2, toonGradient3, toonGradient4])
+  }, [clonedScene, viewMode, toonGradient2, toonGradient3, toonGradient4, clayGradient])
 
   // Auto-size, auto-center, auto-place on ground
   useEffect(() => {
