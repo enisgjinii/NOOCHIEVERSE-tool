@@ -3,8 +3,10 @@
 import { useCallback, useState } from 'react'
 import UploadRoundedIcon from '@mui/icons-material/UploadRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
+import Link from 'next/link'
 import {
   Box,
+  Button,
   Card,
   CardContent,
   IconButton,
@@ -189,6 +191,34 @@ export function DropZone() {
             </Stack>
           </CardContent>
         </Card>
+
+        {/* Link to the pre-built project world */}
+        <Link href="/project" style={{ textDecoration: 'none' }}>
+          <Button
+            sx={{
+              color: 'rgba(255,255,255,0.72)',
+              border: '1px solid rgba(255,255,255,0.22)',
+              borderRadius: 2.5,
+              fontWeight: 700,
+              fontSize: '0.72rem',
+              letterSpacing: 1,
+              textTransform: 'uppercase',
+              px: 3,
+              py: 0.9,
+              bgcolor: 'rgba(255,255,255,0.05)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              boxShadow: 'none',
+              '&:hover': {
+                bgcolor: 'rgba(255,255,255,0.13)',
+                borderColor: 'rgba(255,255,255,0.55)',
+                boxShadow: 'none',
+              },
+            }}
+          >
+            Explore NOOCHIEVERSE World ↗
+          </Button>
+        </Link>
       </Stack>
     </Box>
   )
