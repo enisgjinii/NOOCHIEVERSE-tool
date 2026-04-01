@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useGLTF, Fog } from '@react-three/drei'
+import { OrbitControls, useGLTF } from '@react-three/drei'
 import { EffectComposer } from '@react-three/postprocessing'
 import { NoochiverseEffect } from '@/lib/effects/noochieverse-effect'
 import * as THREE from 'three'
@@ -12,8 +12,6 @@ import {
 } from '@mui/material'
 import Link from 'next/link'
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
-import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded'
-import NightlightRoundedIcon from '@mui/icons-material/NightlightRounded'
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
@@ -21,7 +19,17 @@ import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
 /* ── Constants ──────────────────────────────── */
 
 const BASE = '/POSSIBLE%203D%20ASSETS%20NOOCHIEVERSE'
+const DONUT_WORLD_URL = `${BASE}/Donut%20World%203D%20Model.glb`
 const GROUND_Y = -1.2
+const INTRO_DURATION = 12.4
+const INTRO_WORLD_OVERVIEW_CAMERA = new THREE.Vector3(-18, 12.5, 34)
+const INTRO_WORLD_OVERVIEW_TARGET = new THREE.Vector3(0, GROUND_Y + 1.0, 0)
+const INTRO_WORLD_CORNER_CAMERA = new THREE.Vector3(13.8, 6.2, 18.8)
+const INTRO_WORLD_CORNER_TARGET = new THREE.Vector3(0, GROUND_Y + 1.0, 0)
+const INTRO_FARM_REVEAL_CAMERA = new THREE.Vector3(16.8, 9.1, 22.8)
+const INTRO_FARM_REVEAL_TARGET = new THREE.Vector3(0, GROUND_Y + 0.7, 0)
+const INTRO_END_CAMERA = new THREE.Vector3(14, 8.4, 19)
+const INTRO_END_TARGET = new THREE.Vector3(0, 0.2, 0)
 
 /* ── Asset definitions ──────────────────────── */
 
@@ -37,85 +45,118 @@ interface AssetDef {
 }
 
 /* Every GLB from the public folder is placed somewhere */
-const SCENE_ASSETS: AssetDef[] = [
+const PRIMARY_SCENE_ASSETS: AssetDef[] = [
   // ── Structures ──────────────────────────────
-  { url: `${BASE}/Cabin.glb`,                          pos: [-5.5, GROUND_Y, -3.0 ], size: 4.2, rot: 0.32 },
-  { url: `${BASE}/Tree%20House.glb`,                   pos: [ 6.2, GROUND_Y, -1.8 ], size: 5.0, rot: -0.2 },
-  { url: `${BASE}/Tent%20(1).glb`,                     pos: [ 2.6, GROUND_Y, -2.8 ], size: 1.9, rot: -0.5 },
-  { url: `${BASE}/Tent%20(2).glb`,                     pos: [ 4.0, GROUND_Y, -0.5 ], size: 1.7, rot:  1.1 },
-  { url: `${BASE}/Bar.glb`,                            pos: [-7.5, GROUND_Y,  3.5 ], size: 3.8, rot:  0.6 },
-  { url: `${BASE}/Vending%20Macine.glb`,               pos: [-3.6, GROUND_Y, -4.8 ], size: 1.2, rot: -0.9 },
+  { url: `${BASE}/Cabin.glb`,                          pos: [-8.4, GROUND_Y, -4.8 ], size: 4.2, rot: 0.32 },
+  { url: `${BASE}/Tree%20House.glb`,                   pos: [ 9.8, GROUND_Y, -1.8 ], size: 5.0, rot: -0.2 },
+  { url: `${BASE}/Tent%20(1).glb`,                     pos: [ 2.8, GROUND_Y, -3.9 ], size: 1.95, rot: -0.5 },
+  { url: `${BASE}/Tent%20(2).glb`,                     pos: [ 5.4, GROUND_Y, -1.2 ], size: 1.8, rot:  1.1 },
+  { url: `${BASE}/Bar.glb`,                            pos: [-12.2, GROUND_Y,  5.2 ], size: 3.8, rot:  0.6 },
+  { url: `${BASE}/Vending%20Macine.glb`,               pos: [-6.3, GROUND_Y, -7.0 ], size: 1.2, rot: -0.9 },
 
   // ── Vehicles ────────────────────────────────
-  { url: `${BASE}/Open%20Truck.glb`,                   pos: [ 7.8, GROUND_Y,  3.5 ], size: 3.0, rot: -0.7 },
-  { url: `${BASE}/Truck%20Armored.glb`,                pos: [-9.0, GROUND_Y, -1.0 ], size: 3.5, rot:  1.8 },
+  { url: `${BASE}/Open%20Truck.glb`,                   pos: [ 12.0, GROUND_Y,  5.6 ], size: 3.0, rot: -0.7 },
+  { url: `${BASE}/Truck%20Armored.glb`,                pos: [-13.6, GROUND_Y, -1.8 ], size: 3.5, rot:  1.8 },
 
   // ── Focal elements ───────────────────────────
   { url: `${BASE}/Campfire.glb`,                       pos: [ 0,   GROUND_Y,  0   ], size: 0.9 },
 
   // ── Trees ────────────────────────────────────
-  { url: `${BASE}/Tree.glb`,                           pos: [ 3.2, GROUND_Y,  1.5 ], size: 2.8 },
-  { url: `${BASE}/Tree.glb`,                           pos: [-2.2, GROUND_Y,  4.0 ], size: 2.1, rot:  0.7 },
-  { url: `${BASE}/Tree.glb`,                           pos: [ 0.8, GROUND_Y, -4.8 ], size: 2.9, rot: -0.3 },
-  { url: `${BASE}/Tree%20(2).glb`,                     pos: [-6.0, GROUND_Y,  5.5 ], size: 3.5, rot:  0.5 },
-  { url: `${BASE}/Tree%20(6).glb`,                     pos: [ 9.5, GROUND_Y,  1.0 ], size: 3.0, rot: -1.0 },
-  { url: `${BASE}/Trees.glb`,                          pos: [ 5.5, GROUND_Y, -2.5 ], size: 5.0 },
-  { url: `${BASE}/Pine.glb`,                           pos: [-2.2, GROUND_Y, -3.5 ], size: 3.2, rot:  0.2 },
-  { url: `${BASE}/Pine%20(1).glb`,                     pos: [ 1.4, GROUND_Y,  5.8 ], size: 2.8, rot:  0.9 },
-  { url: `${BASE}/Pine%20Trees.glb`,                   pos: [-8.5, GROUND_Y, -4.0 ], size: 6.0 },
-  { url: `${BASE}/Birch%20Trees.glb`,                  pos: [ 6.8, GROUND_Y,  5.5 ], size: 4.5, rot: -0.3 },
-  { url: `${BASE}/Maple%20Trees.glb`,                  pos: [-5.8, GROUND_Y,  1.5 ], size: 3.8, rot: -0.4 },
-  { url: `${BASE}/Palm%20Trees.glb`,                   pos: [11.0, GROUND_Y, -2.5 ], size: 5.0, rot:  0.2 },
-  { url: `${BASE}/Dead%20Trees.glb`,                   pos: [-11.0,GROUND_Y,  3.0 ], size: 4.0, rot:  0.8 },
-  { url: `${BASE}/Dead%20Trees-F5I0Q7TwO5.glb`,        pos: [ 9.5, GROUND_Y, -6.0 ], size: 4.5, rot: -0.5 },
+  { url: `${BASE}/Tree.glb`,                           pos: [ 4.8, GROUND_Y,  2.6 ], size: 2.9 },
+  { url: `${BASE}/Tree.glb`,                           pos: [-3.5, GROUND_Y,  5.8 ], size: 2.35, rot:  0.7 },
+  { url: `${BASE}/Tree.glb`,                           pos: [ 1.4, GROUND_Y, -6.6 ], size: 3.0, rot: -0.3 },
+  { url: `${BASE}/Tree%20(2).glb`,                     pos: [-8.8, GROUND_Y,  8.0 ], size: 3.6, rot:  0.5 },
+  { url: `${BASE}/Tree%20(6).glb`,                     pos: [ 13.0, GROUND_Y,  1.8 ], size: 3.0, rot: -1.0 },
+  { url: `${BASE}/Trees.glb`,                          pos: [ 7.4, GROUND_Y, -4.8 ], size: 5.2 },
+  { url: `${BASE}/Pine.glb`,                           pos: [-3.4, GROUND_Y, -5.4 ], size: 3.2, rot:  0.2 },
+  { url: `${BASE}/Pine%20(1).glb`,                     pos: [ 2.4, GROUND_Y,  7.9 ], size: 2.9, rot:  0.9 },
+  { url: `${BASE}/Pine%20Trees.glb`,                   pos: [-11.2, GROUND_Y, -5.5 ], size: 6.1 },
+  { url: `${BASE}/Birch%20Trees.glb`,                  pos: [ 9.2, GROUND_Y,  8.0 ], size: 4.6, rot: -0.3 },
+  { url: `${BASE}/Maple%20Trees.glb`,                  pos: [-7.4, GROUND_Y,  2.6 ], size: 3.9, rot: -0.4 },
+  { url: `${BASE}/Palm%20Trees.glb`,                   pos: [14.4, GROUND_Y, -3.8 ], size: 5.1, rot:  0.2 },
+  { url: `${BASE}/Dead%20Trees.glb`,                   pos: [-14.6,GROUND_Y,  3.9 ], size: 4.0, rot:  0.8 },
+  { url: `${BASE}/Dead%20Trees-F5I0Q7TwO5.glb`,        pos: [ 12.4, GROUND_Y, -8.4 ], size: 4.5, rot: -0.5 },
 
   // ── Vegetation / props ───────────────────────
-  { url: `${BASE}/Rocks.glb`,                          pos: [ 1.4, GROUND_Y, -1.6 ], size: 0.95, rot:  0.6 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [-2.8, GROUND_Y,  0.9 ], size: 0.65, rot:  1.3 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [ 2.2, GROUND_Y,  2.2 ], size: 0.55, rot: -0.8 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [-6.5, GROUND_Y, -2.0 ], size: 1.2,  rot:  2.1 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [ 5.0, GROUND_Y,  5.0 ], size: 0.8,  rot:  0.3 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [ 1.8, GROUND_Y, -2.1 ], size: 0.95, rot:  0.6 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [-3.6, GROUND_Y,  1.6 ], size: 0.65, rot:  1.3 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [ 3.0, GROUND_Y,  3.0 ], size: 0.55, rot: -0.8 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [-7.8, GROUND_Y, -2.9 ], size: 1.2,  rot:  2.1 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [ 6.6, GROUND_Y,  6.4 ], size: 0.8,  rot:  0.3 },
 
-  { url: `${BASE}/Flowers.glb`,                        pos: [ 0.8, GROUND_Y,  1.0 ], size: 0.52 },
-  { url: `${BASE}/Flowers.glb`,                        pos: [-1.5, GROUND_Y, -0.7 ], size: 0.46, rot:  1.5 },
-  { url: `${BASE}/Flowers.glb`,                        pos: [-0.5, GROUND_Y,  2.0 ], size: 0.40 },
-  { url: `${BASE}/Flowers.glb`,                        pos: [ 3.5, GROUND_Y,  3.5 ], size: 0.48, rot:  0.8 },
-  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [-1.8, GROUND_Y,  1.4 ], size: 0.90, rot: -0.4 },
-  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [ 4.5, GROUND_Y, -3.8 ], size: 1.10, rot:  0.7 },
-  { url: `${BASE}/generic%20flower%203.glb`,           pos: [ 5.5, GROUND_Y,  0.5 ], size: 0.60, rot:  1.2 },
-  { url: `${BASE}/generic%20flower%203.glb`,           pos: [-3.5, GROUND_Y,  2.5 ], size: 0.50, rot: -0.3 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [ 1.0, GROUND_Y,  1.3 ], size: 0.56 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [-1.9, GROUND_Y, -1.0 ], size: 0.48, rot:  1.5 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [-0.8, GROUND_Y,  2.8 ], size: 0.44 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [ 4.5, GROUND_Y,  4.6 ], size: 0.52, rot:  0.8 },
+  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [-2.6, GROUND_Y,  2.0 ], size: 0.95, rot: -0.4 },
+  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [ 5.9, GROUND_Y, -5.3 ], size: 1.10, rot:  0.7 },
+  { url: `${BASE}/generic%20flower%203.glb`,           pos: [ 7.0, GROUND_Y,  0.8 ], size: 0.62, rot:  1.2 },
+  { url: `${BASE}/generic%20flower%203.glb`,           pos: [-4.8, GROUND_Y,  3.6 ], size: 0.52, rot: -0.3 },
 
-  { url: `${BASE}/Grass.glb`,                          pos: [ 2.5, GROUND_Y,  0.3 ], size: 0.72 },
-  { url: `${BASE}/Grass.glb`,                          pos: [-1.2, GROUND_Y,  2.8 ], size: 0.55, rot:  1.1 },
-  { url: `${BASE}/Grass.glb`,                          pos: [ 0.0, GROUND_Y,  3.2 ], size: 0.62, rot:  0.4 },
-  { url: `${BASE}/Grass2.glb`,                         pos: [-4.0, GROUND_Y,  0.2 ], size: 0.80, rot: -0.6 },
-  { url: `${BASE}/Grass2.glb`,                         pos: [ 3.8, GROUND_Y, -0.8 ], size: 0.65, rot:  1.8 },
-  { url: `${BASE}/Clover.glb`,                         pos: [-0.8, GROUND_Y,  1.2 ], size: 0.35 },
-  { url: `${BASE}/Clover.glb`,                         pos: [ 1.5, GROUND_Y,  1.6 ], size: 0.30, rot:  0.9 },
+  { url: `${BASE}/Grass.glb`,                          pos: [ 3.1, GROUND_Y,  0.5 ], size: 0.72 },
+  { url: `${BASE}/Grass.glb`,                          pos: [-1.8, GROUND_Y,  3.7 ], size: 0.58, rot:  1.1 },
+  { url: `${BASE}/Grass.glb`,                          pos: [ 0.0, GROUND_Y,  4.3 ], size: 0.66, rot:  0.4 },
+  { url: `${BASE}/Grass2.glb`,                         pos: [-5.6, GROUND_Y,  0.3 ], size: 0.84, rot: -0.6 },
+  { url: `${BASE}/Grass2.glb`,                         pos: [ 4.8, GROUND_Y, -1.1 ], size: 0.69, rot:  1.8 },
+  { url: `${BASE}/Clover.glb`,                         pos: [-1.2, GROUND_Y,  1.7 ], size: 0.37 },
+  { url: `${BASE}/Clover.glb`,                         pos: [ 2.0, GROUND_Y,  2.2 ], size: 0.34, rot:  0.9 },
 
-  { url: `${BASE}/Bushes.glb`,                         pos: [-3.6, GROUND_Y, -0.4 ], size: 1.5,  rot:  0.5 },
-  { url: `${BASE}/Bushes.glb`,                         pos: [ 5.0, GROUND_Y,  2.5 ], size: 1.3,  rot: -1.2 },
-  { url: `${BASE}/Small%20Plant.glb`,                  pos: [-1.0, GROUND_Y, -1.2 ], size: 0.42 },
-  { url: `${BASE}/Small%20Plant.glb`,                  pos: [ 2.8, GROUND_Y,  0.8 ], size: 0.38, rot:  2.0 },
-  { url: `${BASE}/Green%20Succulent.glb`,              pos: [ 0.4, GROUND_Y, -0.8 ], size: 0.35 },
-  { url: `${BASE}/Green%20Succulent.glb`,              pos: [-3.0, GROUND_Y,  3.5 ], size: 0.45, rot:  0.6 },
-  { url: `${BASE}/Seed.glb`,                           pos: [ 1.2, GROUND_Y, -0.5 ], size: 0.25 },
-  { url: `${BASE}/Seed.glb`,                           pos: [-0.6, GROUND_Y,  0.5 ], size: 0.22, rot:  1.4 },
+  { url: `${BASE}/Bushes.glb`,                         pos: [-4.8, GROUND_Y, -0.6 ], size: 1.55, rot:  0.5 },
+  { url: `${BASE}/Bushes.glb`,                         pos: [ 6.8, GROUND_Y,  3.6 ], size: 1.35, rot: -1.2 },
+  { url: `${BASE}/Small%20Plant.glb`,                  pos: [-1.4, GROUND_Y, -1.6 ], size: 0.44 },
+  { url: `${BASE}/Small%20Plant.glb`,                  pos: [ 3.8, GROUND_Y,  1.2 ], size: 0.40, rot:  2.0 },
+  { url: `${BASE}/Green%20Succulent.glb`,              pos: [ 0.6, GROUND_Y, -1.2 ], size: 0.36 },
+  { url: `${BASE}/Green%20Succulent.glb`,              pos: [-4.2, GROUND_Y,  4.8 ], size: 0.47, rot:  0.6 },
+  { url: `${BASE}/Seed.glb`,                           pos: [ 1.6, GROUND_Y, -0.7 ], size: 0.27 },
+  { url: `${BASE}/Seed.glb`,                           pos: [-0.9, GROUND_Y,  0.8 ], size: 0.24, rot:  1.4 },
 
   // ── Veggies (scattered like a garden) ───────
-  { url: `${BASE}/Carrot.glb`,                         pos: [-6.5, GROUND_Y,  6.5 ], size: 0.55 },
-  { url: `${BASE}/Beet.glb`,                           pos: [-5.8, GROUND_Y,  7.0 ], size: 0.50, rot:  0.3 },
-  { url: `${BASE}/Radish.glb`,                         pos: [-7.2, GROUND_Y,  7.2 ], size: 0.50, rot: -0.5 },
-  { url: `${BASE}/Turnip.glb`,                         pos: [-6.0, GROUND_Y,  7.8 ], size: 0.55, rot:  1.0 },
+  { url: `${BASE}/Carrot.glb`,                         pos: [-8.8, GROUND_Y,  9.3 ], size: 0.58 },
+  { url: `${BASE}/Beet.glb`,                           pos: [-8.0, GROUND_Y,  10.0], size: 0.53, rot:  0.3 },
+  { url: `${BASE}/Radish.glb`,                         pos: [-9.6, GROUND_Y,  10.3], size: 0.52, rot: -0.5 },
+  { url: `${BASE}/Turnip.glb`,                         pos: [-8.2, GROUND_Y,  11.0], size: 0.58, rot:  1.0 },
 
   // ── Clouds ───────────────────────────────────
-  { url: `${BASE}/Cloud.glb`,              pos: [  0.0, 6.5, -2.0 ], size: 2.8, kind: 'cloud' },
-  { url: `${BASE}/Cloud.glb`,              pos: [  5.0, 7.5,  2.5 ], size: 2.0, kind: 'cloud', rot: 0.5 },
-  { url: `${BASE}/Cloud.glb`,              pos: [ -5.0, 6.0,  1.5 ], size: 2.3, kind: 'cloud', rot: -0.3 },
-  { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: [  2.5, 8.0, -5.0 ], size: 3.5, kind: 'cloud' },
-  { url: `${BASE}/Cumulus%20Clouds%205.glb`, pos: [ -8.0, 7.0,  3.0 ], size: 4.0, kind: 'cloud', rot: 0.4 },
-  { url: `${BASE}/Cumulus%20Clouds6.glb`,   pos: [  8.0, 8.5, -3.0 ], size: 3.0, kind: 'cloud', rot: -0.6 },
+  { url: `${BASE}/Cloud.glb`,              pos: [  0.0, 6.7, -3.0 ], size: 3.1, kind: 'cloud' },
+  { url: `${BASE}/Cloud.glb`,              pos: [  7.2, 7.8,  3.8 ], size: 2.3, kind: 'cloud', rot: 0.5 },
+  { url: `${BASE}/Cloud.glb`,              pos: [ -7.4, 6.3,  2.2 ], size: 2.7, kind: 'cloud', rot: -0.3 },
+  { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: [  4.0, 8.2, -6.8 ], size: 3.8, kind: 'cloud' },
+  { url: `${BASE}/Cumulus%20Clouds%205.glb`, pos: [ -10.8, 7.3,  4.2 ], size: 4.3, kind: 'cloud', rot: 0.4 },
+  { url: `${BASE}/Cumulus%20Clouds6.glb`,   pos: [  11.6, 8.8, -4.2 ], size: 3.4, kind: 'cloud', rot: -0.6 },
 ]
+
+const DETAIL_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Rocks.glb`,                pos: [-1.6, GROUND_Y, -2.8], size: 0.48, rot: 0.3 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 2.7, GROUND_Y, -3.0], size: 0.42, rot: 1.1 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 4.9, GROUND_Y, -2.2], size: 0.36, rot: 2.1 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 6.4, GROUND_Y, -0.9], size: 0.38, rot: 0.7 },
+  { url: `${BASE}/Rocks.glb`,                pos: [-5.8, GROUND_Y, -4.8], size: 0.55, rot: 0.5 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 8.5, GROUND_Y,  3.5], size: 0.46, rot: 1.9 },
+  { url: `${BASE}/Flowers.glb`,              pos: [-2.6, GROUND_Y, -2.0], size: 0.34, rot: 0.4 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 1.6, GROUND_Y, -2.4], size: 0.32, rot: 1.0 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 3.8, GROUND_Y, -2.7], size: 0.30, rot: 1.7 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 5.8, GROUND_Y, -1.6], size: 0.33, rot: 0.6 },
+  { url: `${BASE}/Flower%20Bushes.glb`,      pos: [-6.5, GROUND_Y, -3.8], size: 0.82, rot: 1.4 },
+  { url: `${BASE}/Flower%20Bushes.glb`,      pos: [ 8.2, GROUND_Y,  2.4], size: 0.86, rot: -0.8 },
+  { url: `${BASE}/Grass.glb`,                pos: [-2.2, GROUND_Y,  4.8], size: 0.46, rot: 0.9 },
+  { url: `${BASE}/Grass.glb`,                pos: [ 2.4, GROUND_Y,  5.2], size: 0.44, rot: 0.2 },
+  { url: `${BASE}/Grass2.glb`,               pos: [ 6.9, GROUND_Y,  4.8], size: 0.56, rot: -0.4 },
+  { url: `${BASE}/Grass2.glb`,               pos: [-7.4, GROUND_Y,  4.6], size: 0.58, rot: 0.7 },
+  { url: `${BASE}/Clover.glb`,               pos: [-0.4, GROUND_Y, -1.8], size: 0.25, rot: 0.5 },
+  { url: `${BASE}/Clover.glb`,               pos: [ 0.9, GROUND_Y,  2.6], size: 0.26, rot: 1.1 },
+  { url: `${BASE}/Small%20Plant.glb`,        pos: [-4.5, GROUND_Y,  5.6], size: 0.34, rot: 0.9 },
+  { url: `${BASE}/Small%20Plant.glb`,        pos: [ 6.1, GROUND_Y, -4.2], size: 0.36, rot: 1.8 },
+  { url: `${BASE}/Green%20Succulent.glb`,    pos: [ 4.4, GROUND_Y,  1.8], size: 0.31, rot: 1.7 },
+  { url: `${BASE}/Green%20Succulent.glb`,    pos: [-2.8, GROUND_Y,  3.6], size: 0.33, rot: 0.4 },
+  { url: `${BASE}/Bushes.glb`,               pos: [-9.0, GROUND_Y,  0.8], size: 1.02, rot: 0.3 },
+  { url: `${BASE}/Bushes.glb`,               pos: [ 10.2, GROUND_Y,  0.4], size: 0.94, rot: -0.6 },
+  { url: `${BASE}/Carrot.glb`,               pos: [-9.4, GROUND_Y,  8.9], size: 0.34, rot: 0.6 },
+  { url: `${BASE}/Turnip.glb`,               pos: [-7.3, GROUND_Y,  10.7], size: 0.36, rot: 0.2 },
+  { url: `${BASE}/Cloud.glb`,                pos: [ 13.6, 7.4,  2.8], size: 1.8, kind: 'cloud', rot: 0.2 },
+  { url: `${BASE}/Cloud.glb`,                pos: [-13.8, 7.0, -1.4], size: 1.9, kind: 'cloud', rot: -0.4 },
+]
+
+const SCENE_ASSETS: AssetDef[] = [...PRIMARY_SCENE_ASSETS, ...DETAIL_ASSETS]
 
 /* ── Campfire light positions ───────────────── */
 const CAMPFIRE_POS = new THREE.Vector3(0, GROUND_Y + 0.3, 0)
@@ -123,6 +164,7 @@ const CAMPFIRE_POS = new THREE.Vector3(0, GROUND_Y + 0.3, 0)
 /* ── Preload unique URLs ────────────────────── */
 if (typeof window !== 'undefined') {
   const seen = new Set<string>()
+  useGLTF.preload(DONUT_WORLD_URL)
   SCENE_ASSETS.forEach(({ url }) => {
     if (!seen.has(url)) { useGLTF.preload(url); seen.add(url) }
   })
@@ -138,13 +180,29 @@ function makeToonGradient(steps: number[]): THREE.DataTexture {
   return tex
 }
 
+function setObjectOpacity(object: THREE.Object3D, opacity: number) {
+  object.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    const applyMaterial = (material: THREE.Material) => {
+      const next = material as THREE.Material & { opacity: number; transparent: boolean; depthWrite: boolean }
+      next.transparent = opacity < 0.999
+      next.opacity = opacity
+      next.depthWrite = opacity > 0.96
+      next.needsUpdate = true
+    }
+
+    if (Array.isArray(child.material)) child.material.forEach(applyMaterial)
+    else if (child.material) applyMaterial(child.material)
+  })
+}
+
 /* ── SceneBackground ────────────────────────── */
 interface SceneBgProps { nightMode: boolean }
 function SceneBackground({ nightMode }: SceneBgProps) {
   const { scene } = useThree()
   useEffect(() => {
-    scene.background = new THREE.Color(nightMode ? '#0a0c1a' : '#ffffff')
-    scene.fog = new THREE.FogExp2(nightMode ? '#0a0c1a' : '#e8e8e0', nightMode ? 0.014 : 0.018)
+    scene.background = new THREE.Color(nightMode ? '#101522' : '#f4eee1')
+    scene.fog = new THREE.FogExp2(nightMode ? '#101522' : '#ece3d2', nightMode ? 0.014 : 0.011)
     return () => { scene.background = null; scene.fog = null }
   }, [scene, nightMode])
   return null
@@ -152,12 +210,12 @@ function SceneBackground({ nightMode }: SceneBgProps) {
 
 /* ── SceneAsset ─────────────────────────────── */
 function SceneAsset({
-  url, pos, size, rot = 0, nightMode,
-}: Omit<AssetDef, 'kind'> & { nightMode: boolean }) {
+  url, pos, size, rot = 0, nightMode, opacity = 1,
+}: Omit<AssetDef, 'kind'> & { nightMode: boolean; opacity?: number }) {
   const { scene } = useGLTF(url)
 
-  const toonGradient = useMemo(() => makeToonGradient([175, 215, 255]), [])
-  const nightGradient = useMemo(() => makeToonGradient([80, 140, 200]), [])
+  const toonGradient = useMemo(() => makeToonGradient([142, 176, 208, 236, 250]), [])
+  const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
 
   const processed = useMemo(() => {
     const clone = scene.clone(true)
@@ -171,7 +229,13 @@ function SceneAsset({
       const origColor = (origMat as THREE.MeshStandardMaterial)?.color?.clone() ?? new THREE.Color('#ffffff')
       const origMap = (origMat as THREE.MeshStandardMaterial)?.map ?? null
       const grad = nightMode ? nightGradient : toonGradient
-      child.material = new THREE.MeshToonMaterial({ color: origColor, map: origMap, gradientMap: grad })
+      child.material = new THREE.MeshToonMaterial({
+        color: origColor,
+        map: origMap,
+        gradientMap: grad,
+        transparent: true,
+        opacity: 1,
+      })
     })
 
     const box0 = new THREE.Box3().setFromObject(clone)
@@ -189,15 +253,19 @@ function SceneAsset({
     return clone
   }, [scene, toonGradient, nightGradient, size, nightMode])
 
+  useEffect(() => {
+    setObjectOpacity(processed, opacity)
+  }, [processed, opacity])
+
   return (
-    <group position={pos} rotation={[0, rot, 0]}>
+    <group position={pos} rotation={[0, rot, 0]} visible={opacity > 0.001}>
       <primitive object={processed} />
     </group>
   )
 }
 
 /* ── AnimatedCloud ──────────────────────────── */
-function AnimatedCloud({ index, url, pos, size, rot = 0, nightMode }: AssetDef & { index: number; nightMode: boolean }) {
+function AnimatedCloud({ index, url, pos, size, rot = 0, nightMode, opacity = 1 }: AssetDef & { index: number; nightMode: boolean; opacity?: number }) {
   const groupRef = useRef<THREE.Group>(null)
   const phase = index * 2.09
 
@@ -209,8 +277,8 @@ function AnimatedCloud({ index, url, pos, size, rot = 0, nightMode }: AssetDef &
   })
 
   return (
-    <group ref={groupRef}>
-      <SceneAsset url={url} pos={pos} size={size} rot={rot} nightMode={nightMode} />
+    <group ref={groupRef} visible={opacity > 0.001}>
+      <SceneAsset url={url} pos={pos} size={size} rot={rot} nightMode={nightMode} opacity={opacity} />
     </group>
   )
 }
@@ -222,7 +290,7 @@ function CampfireGlow({ nightMode }: { nightMode: boolean }) {
     if (!lightRef.current) return
     const t = clock.elapsedTime
     const flicker = Math.sin(t * 12.3) * 0.08 + Math.sin(t * 7.7) * 0.06 + Math.sin(t * 21.1) * 0.04
-    lightRef.current.intensity = (nightMode ? 2.8 : 1.0) + flicker
+    lightRef.current.intensity = (nightMode ? 2.4 : 0.52) + flicker * (nightMode ? 1 : 0.35)
     lightRef.current.color.setHSL(0.065 + Math.sin(t * 5) * 0.01, 1.0, 0.55)
   })
 
@@ -230,7 +298,7 @@ function CampfireGlow({ nightMode }: { nightMode: boolean }) {
     <pointLight
       ref={lightRef}
       position={[CAMPFIRE_POS.x, CAMPFIRE_POS.y + 0.6, CAMPFIRE_POS.z]}
-      distance={nightMode ? 9 : 4}
+      distance={nightMode ? 8 : 5.5}
       decay={2}
       castShadow={false}
     />
@@ -239,7 +307,7 @@ function CampfireGlow({ nightMode }: { nightMode: boolean }) {
 
 /* ── Floating particles (fireflies / dust) ─── */
 const PARTICLE_COUNT = 60
-function Particles({ nightMode }: { nightMode: boolean }) {
+function Particles({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: number }) {
   const meshRef = useRef<THREE.Points>(null)
 
   const { positions, phases } = useMemo(() => {
@@ -269,7 +337,7 @@ function Particles({ nightMode }: { nightMode: boolean }) {
   })
 
   return (
-    <points ref={meshRef}>
+    <points ref={meshRef} visible={opacity > 0.001}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
@@ -277,7 +345,7 @@ function Particles({ nightMode }: { nightMode: boolean }) {
         size={nightMode ? 0.045 : 0.025}
         color={nightMode ? '#ffd95e' : '#c8e0ff'}
         transparent
-        opacity={nightMode ? 0.85 : 0.55}
+        opacity={(nightMode ? 0.85 : 0.55) * opacity}
         depthWrite={false}
         sizeAttenuation
       />
@@ -286,7 +354,7 @@ function Particles({ nightMode }: { nightMode: boolean }) {
 }
 
 /* ── Flying birds (simple V arcs) ───────────── */
-function Birds({ nightMode }: { nightMode: boolean }) {
+function Birds({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: number }) {
   const groupRef = useRef<THREE.Group>(null)
 
   const birdMeshes = useMemo(() => {
@@ -316,7 +384,7 @@ function Birds({ nightMode }: { nightMode: boolean }) {
     })
   })
 
-  if (nightMode) return null // birds only in day mode
+  if (nightMode || opacity <= 0.001) return null // birds only in day mode
 
   const birdColor = '#2a2a2a'
   return (
@@ -326,17 +394,17 @@ function Birds({ nightMode }: { nightMode: boolean }) {
           {/* body */}
           <mesh>
             <sphereGeometry args={[0.07, 4, 4]} />
-            <meshToonMaterial color={birdColor} />
+            <meshToonMaterial color={birdColor} transparent opacity={opacity} />
           </mesh>
           {/* left wing */}
           <mesh position={[-0.12, 0.02, 0]} rotation={[0, 0, 0.3]}>
             <boxGeometry args={[0.22, 0.02, 0.08]} />
-            <meshToonMaterial color={birdColor} />
+            <meshToonMaterial color={birdColor} transparent opacity={opacity} />
           </mesh>
           {/* right wing */}
           <mesh position={[0.12, 0.02, 0]} rotation={[0, 0, -0.3]}>
             <boxGeometry args={[0.22, 0.02, 0.08]} />
-            <meshToonMaterial color={birdColor} />
+            <meshToonMaterial color={birdColor} transparent opacity={opacity} />
           </mesh>
         </group>
       ))}
@@ -355,13 +423,147 @@ function Moon() {
 }
 
 /* ── Ground plane ───────────────────────────── */
-function GroundPlane({ nightMode }: { nightMode: boolean }) {
+function GroundPlane({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: number }) {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, GROUND_Y, 0]}>
-      <planeGeometry args={[80, 80]} />
-      <meshLambertMaterial color={nightMode ? '#1a1f2e' : '#e8ead8'} />
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, GROUND_Y, 0]} visible={opacity > 0.001}>
+      <planeGeometry args={[100, 100]} />
+      <meshLambertMaterial color={nightMode ? '#1a1f2e' : '#e6dfcf'} transparent opacity={opacity} />
     </mesh>
   )
+}
+
+/* ── Intro helpers ──────────────────────────── */
+function easeInOutCubic(t: number) {
+  return t < 0.5
+    ? 4 * t * t * t
+    : 1 - Math.pow(-2 * t + 2, 3) / 2
+}
+
+function fadeOutRange(progress: number, start: number, end: number) {
+  const normalized = THREE.MathUtils.clamp((progress - start) / (end - start), 0, 1)
+  return 1 - easeInOutCubic(normalized)
+}
+
+function fadeInRange(progress: number, start: number, end: number) {
+  const normalized = THREE.MathUtils.clamp((progress - start) / (end - start), 0, 1)
+  return easeInOutCubic(normalized)
+}
+
+function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode: boolean }) {
+  const { scene } = useGLTF(DONUT_WORLD_URL)
+  const opacity = fadeOutRange(progress, 0.84, 0.985)
+  const toonGradient = useMemo(() => makeToonGradient([148, 180, 210, 236, 250]), [])
+  const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
+
+  const processed = useMemo(() => {
+    const clone = scene.clone(true)
+    clone.position.set(0, 0, 0)
+    clone.rotation.set(0, 0, 0)
+    clone.scale.set(1, 1, 1)
+
+    clone.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return
+      const origMat = Array.isArray(child.material) ? child.material[0] : child.material
+      const origColor = (origMat as THREE.MeshStandardMaterial)?.color?.clone() ?? new THREE.Color('#ffffff')
+      const origMap = (origMat as THREE.MeshStandardMaterial)?.map ?? null
+      child.material = new THREE.MeshToonMaterial({
+        color: origColor,
+        map: origMap,
+        gradientMap: nightMode ? nightGradient : toonGradient,
+        transparent: true,
+        opacity: 1,
+      })
+    })
+
+    const box0 = new THREE.Box3().setFromObject(clone)
+    const dim = box0.getSize(new THREE.Vector3())
+    const maxDim = Math.max(dim.x, dim.y, dim.z)
+    if (maxDim > 0) clone.scale.setScalar(18.5 / maxDim)
+
+    const box1 = new THREE.Box3().setFromObject(clone)
+    if (!box1.isEmpty()) {
+      const center = box1.getCenter(new THREE.Vector3())
+      clone.position.x = -center.x
+      clone.position.z = -center.z
+      clone.position.y = -center.y
+    }
+
+    return clone
+  }, [scene, nightMode, toonGradient, nightGradient])
+
+  useEffect(() => {
+    setObjectOpacity(processed, opacity)
+  }, [processed, opacity])
+
+  if (opacity <= 0.001) return null
+
+  return (
+    <group position={[0, GROUND_Y + 1.2, 0]} visible={opacity > 0.001}>
+      <primitive object={processed} />
+    </group>
+  )
+}
+
+function IntroCameraRig({
+  active,
+  onComplete,
+  onProgress,
+}: {
+  active: boolean
+  onComplete: () => void
+  onProgress: (progress: number) => void
+}) {
+  const { camera } = useThree()
+  const doneRef = useRef(false)
+  const elapsedRef = useRef(0)
+  const currentTarget = useMemo(() => new THREE.Vector3(), [])
+
+  useEffect(() => {
+    if (!active) return
+    doneRef.current = false
+    elapsedRef.current = 0
+    camera.position.copy(INTRO_WORLD_OVERVIEW_CAMERA)
+    camera.lookAt(INTRO_WORLD_OVERVIEW_TARGET)
+    onProgress(0)
+  }, [active, camera, onProgress])
+
+  useFrame((_, delta) => {
+    if (!active || doneRef.current) return
+
+    elapsedRef.current += delta
+    const progress = THREE.MathUtils.clamp(elapsedRef.current / INTRO_DURATION, 0, 1)
+    if (progress < 0.3) {
+      const local = easeInOutCubic(progress / 0.3)
+      camera.position.lerpVectors(INTRO_WORLD_OVERVIEW_CAMERA, INTRO_WORLD_OVERVIEW_CAMERA, local)
+      currentTarget.lerpVectors(INTRO_WORLD_OVERVIEW_TARGET, INTRO_WORLD_OVERVIEW_TARGET, local)
+    } else if (progress < 0.68) {
+      const local = easeInOutCubic((progress - 0.3) / 0.38)
+      camera.position.lerpVectors(INTRO_WORLD_OVERVIEW_CAMERA, INTRO_WORLD_CORNER_CAMERA, local)
+      currentTarget.lerpVectors(INTRO_WORLD_OVERVIEW_TARGET, INTRO_WORLD_CORNER_TARGET, local)
+    } else if (progress < 0.82) {
+      const local = easeInOutCubic((progress - 0.68) / 0.14)
+      camera.position.lerpVectors(INTRO_WORLD_CORNER_CAMERA, INTRO_WORLD_CORNER_CAMERA, local)
+      currentTarget.lerpVectors(INTRO_WORLD_CORNER_TARGET, INTRO_WORLD_CORNER_TARGET, local)
+    } else if (progress < 0.94) {
+      const local = easeInOutCubic((progress - 0.82) / 0.12)
+      camera.position.lerpVectors(INTRO_WORLD_CORNER_CAMERA, INTRO_FARM_REVEAL_CAMERA, local)
+      currentTarget.lerpVectors(INTRO_WORLD_CORNER_TARGET, INTRO_FARM_REVEAL_TARGET, local)
+    } else {
+      const local = easeInOutCubic((progress - 0.94) / 0.06)
+      camera.position.lerpVectors(INTRO_FARM_REVEAL_CAMERA, INTRO_END_CAMERA, local)
+      currentTarget.lerpVectors(INTRO_FARM_REVEAL_TARGET, INTRO_END_TARGET, local)
+    }
+
+    camera.lookAt(currentTarget)
+    onProgress(progress)
+
+    if (progress >= 1) {
+      doneRef.current = true
+      onComplete()
+    }
+  })
+
+  return null
 }
 
 /* ── Stars (night only) ─────────────────────── */
@@ -405,14 +607,36 @@ interface SceneContentProps {
   lineWeight: number
   fillOpacity: number
   detailPreserve: number
+  introProgress: number
+  introActive: boolean
+  onIntroComplete: () => void
+  onIntroProgress: (progress: number) => void
 }
 
-function SceneContent({ onReady, nightMode, lineWeight, fillOpacity, detailPreserve }: SceneContentProps) {
-  const groundAssets = SCENE_ASSETS.filter((a) => !a.kind || a.kind === 'ground')
-  const cloudAssets  = SCENE_ASSETS.filter((a) => a.kind === 'cloud')
+function SceneContent({
+  onReady,
+  nightMode,
+  lineWeight,
+  fillOpacity,
+  detailPreserve,
+  introProgress,
+  introActive,
+  onIntroComplete,
+  onIntroProgress,
+}: SceneContentProps) {
+  const primaryGroundAssets = PRIMARY_SCENE_ASSETS.filter((a) => !a.kind || a.kind === 'ground')
+  const detailGroundAssets = DETAIL_ASSETS.filter((a) => !a.kind || a.kind === 'ground')
+  const primaryCloudAssets = PRIMARY_SCENE_ASSETS.filter((a) => a.kind === 'cloud')
+  const detailCloudAssets = DETAIL_ASSETS.filter((a) => a.kind === 'cloud')
+  const groundOpacity = fadeInRange(introProgress, 0.9, 0.965)
+  const primaryOpacity = fadeInRange(introProgress, 0.935, 0.985)
+  const detailOpacity = fadeInRange(introProgress, 0.965, 1)
+  const skyOpacity = fadeInRange(introProgress, 0.925, 0.98)
+  const birdsOpacity = fadeInRange(introProgress, 0.985, 1)
 
   return (
     <>
+      <IntroCameraRig active={introActive} onComplete={onIntroComplete} onProgress={onIntroProgress} />
       <SceneBackground nightMode={nightMode} />
 
       {/* ── Lighting ── */}
@@ -423,10 +647,10 @@ function SceneContent({ onReady, nightMode, lineWeight, fillOpacity, detailPrese
         </>
       ) : (
         <>
-          <ambientLight intensity={0.45} />
-          <directionalLight position={[5, 9, 4]}  intensity={2.4} color="#fff8f0" castShadow={false} />
-          <directionalLight position={[-4, 3, -2]} intensity={0.7} color="#f0f4ff" />
-          <hemisphereLight args={['#b0c8ff', '#d4c890', 0.4]} />
+          <ambientLight intensity={0.9} color="#f6efdc" />
+          <directionalLight position={[7, 10, 6]} intensity={1.2} color="#fff5dd" castShadow={false} />
+          <directionalLight position={[-6, 5, -3]} intensity={0.38} color="#dae5ef" />
+          <hemisphereLight args={['#f7f0df', '#d5ccb7', 0.92]} />
         </>
       )}
 
@@ -435,16 +659,25 @@ function SceneContent({ onReady, nightMode, lineWeight, fillOpacity, detailPrese
       {nightMode && <Moon />}
       {nightMode && <Stars />}
 
-      <GroundPlane nightMode={nightMode} />
-      <Particles nightMode={nightMode} />
-      <Birds nightMode={nightMode} />
+      <IntroDonutWorld progress={introProgress} nightMode={nightMode} />
+      <GroundPlane nightMode={nightMode} opacity={groundOpacity} />
+      <Particles nightMode={nightMode} opacity={primaryOpacity} />
+      <Birds nightMode={nightMode} opacity={birdsOpacity} />
 
-      {groundAssets.map((asset, i) => (
-        <SceneAsset key={`g${i}`} {...asset} nightMode={nightMode} />
+      {primaryGroundAssets.map((asset, i) => (
+        <SceneAsset key={`pg${i}`} {...asset} nightMode={nightMode} opacity={primaryOpacity} />
       ))}
 
-      {cloudAssets.map((asset, i) => (
-        <AnimatedCloud key={`c${i}`} index={i} url={asset.url} pos={asset.pos} size={asset.size} rot={asset.rot} nightMode={nightMode} />
+      {detailGroundAssets.map((asset, i) => (
+        <SceneAsset key={`dg${i}`} {...asset} nightMode={nightMode} opacity={detailOpacity} />
+      ))}
+
+      {primaryCloudAssets.map((asset, i) => (
+        <AnimatedCloud key={`pc${i}`} index={i} url={asset.url} pos={asset.pos} size={asset.size} rot={asset.rot} nightMode={nightMode} opacity={skyOpacity} />
+      ))}
+
+      {detailCloudAssets.map((asset, i) => (
+        <AnimatedCloud key={`dc${i}`} index={i + primaryCloudAssets.length} url={asset.url} pos={asset.pos} size={asset.size} rot={asset.rot} nightMode={nightMode} opacity={detailOpacity} />
       ))}
 
       <EffectComposer>
@@ -467,7 +700,7 @@ function LoadingOverlay({ nightMode }: { nightMode: boolean }) {
     <Box sx={{
       position: 'absolute', inset: 0, zIndex: 20,
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      bgcolor: nightMode ? '#0a0c1a' : '#ffffff', gap: 2,
+      bgcolor: nightMode ? '#0a0c1a' : '#f4eee1', gap: 2,
     }}>
       <CircularProgress size={32} thickness={4} sx={{ color: nightMode ? '#8898dd' : '#000' }} />
       <Typography variant="caption" sx={{
@@ -504,10 +737,10 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
     <Box sx={{
       ...glass, borderRadius: 3.5,
       backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
-      p: 2, minWidth: 220,
+      p: 2.2, minWidth: 300,
       boxShadow: nightMode ? '0 8px 40px rgba(0,0,0,0.6)' : '0 8px 40px rgba(0,0,0,0.14)',
     }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.5}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between" mb={1.5}>
         <Stack direction="row" spacing={0.8} alignItems="center">
           <TuneRoundedIcon sx={{ fontSize: 15, opacity: 0.7 }} />
           <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '0.62rem' }}>
@@ -520,12 +753,36 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
       </Stack>
       <Divider sx={{ borderColor: nightMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1.5 }} />
 
+      <Typography variant="caption" sx={{ display: 'block', mb: 2.1, color: labelColor, lineHeight: 1.55, fontSize: '0.68rem' }}>
+        Fine-tune the ink pass so the scene feels softer, richer, and easier to read from a distance.
+      </Typography>
+
       {([
-        { label: 'Line Weight', value: lineWeight, set: setLineWeight, min: 0.5, max: 4, step: 0.1 },
-        { label: 'Fill Opacity', value: fillOpacity, set: setFillOpacity, min: 0, max: 0.8, step: 0.02 },
-        { label: 'Detail', value: detailPreserve, set: setDetailPreserve, min: 0, max: 1, step: 0.05 },
-      ] as { label: string; value: number; set: (v: number) => void; min: number; max: number; step: number }[]).map(({ label, value, set, min, max, step }) => (
-        <Stack key={label} spacing={0.3} mb={1.4}>
+        {
+          label: 'Line Weight',
+          description: 'Controls how bold and graphic the outer ink contour feels.',
+          value: lineWeight, set: setLineWeight, min: 0.5, max: 4, step: 0.1,
+        },
+        {
+          label: 'Fill Opacity',
+          description: 'Lets more of the base color show through so forms feel less stark.',
+          value: fillOpacity, set: setFillOpacity, min: 0, max: 0.8, step: 0.02,
+        },
+        {
+          label: 'Detail',
+          description: 'Preserves smaller foliage shapes, texture edges, and tiny prop silhouettes.',
+          value: detailPreserve, set: setDetailPreserve, min: 0, max: 1, step: 0.05,
+        },
+      ] as {
+        label: string
+        description: string
+        value: number
+        set: (v: number) => void
+        min: number
+        max: number
+        step: number
+      }[]).map(({ label, description, value, set, min, max, step }) => (
+        <Stack key={label} spacing={0.55} mb={2.1}>
           <Stack direction="row" justifyContent="space-between">
             <Typography variant="caption" sx={{ fontSize: '0.62rem', fontWeight: 700, color: labelColor, textTransform: 'uppercase', letterSpacing: 0.8 }}>
               {label}
@@ -534,6 +791,9 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
               {value.toFixed(2)}
             </Typography>
           </Stack>
+          <Typography variant="caption" sx={{ color: labelColor, lineHeight: 1.45, fontSize: '0.64rem' }}>
+            {description}
+          </Typography>
           <Slider min={min} max={max} step={step} value={value} onChange={(_, v) => set(v as number)} sx={sliderSx} size="small" />
         </Stack>
       ))}
@@ -562,20 +822,22 @@ function AssetBadge({ nightMode, count }: { nightMode: boolean; count: number })
 
 export default function ProjectPage() {
   const [loaded, setLoaded]             = useState(false)
-  const [nightMode, setNightMode]       = useState(false)
   const [showPanel, setShowPanel]       = useState(false)
-  const [lineWeight, setLineWeight]     = useState(1.9)
-  const [fillOpacity, setFillOpacity]   = useState(0.22)
-  const [detailPreserve, setDetailPreserve] = useState(0.38)
+  const [lineWeight, setLineWeight]     = useState(1.35)
+  const [fillOpacity, setFillOpacity]   = useState(0.34)
+  const [detailPreserve, setDetailPreserve] = useState(0.72)
+  const [introActive, setIntroActive]   = useState(true)
+  const [introProgress, setIntroProgress] = useState(0)
   const onReady = useCallback(() => setLoaded(true), [])
+  const nightMode = false
 
-  const bgStyle = nightMode ? '#0a0c1a' : '#ffffff'
+  const bgStyle = '#f4eee1'
 
   return (
     <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden', bgcolor: bgStyle }}>
 
       <Canvas
-        camera={{ position: [9, 6, 13], fov: 45 }}
+        camera={{ position: [14, 8.4, 19], fov: 42 }}
         gl={{ antialias: true, toneMapping: THREE.NoToneMapping, toneMappingExposure: 1 }}
         style={{ background: bgStyle }}
       >
@@ -586,15 +848,24 @@ export default function ProjectPage() {
             lineWeight={lineWeight}
             fillOpacity={fillOpacity}
             detailPreserve={detailPreserve}
+            introProgress={introProgress}
+            introActive={introActive}
+            onIntroComplete={() => {
+              setIntroActive(false)
+              setIntroProgress(1)
+            }}
+            onIntroProgress={setIntroProgress}
           />
-          <OrbitControls
-            target={[0, 0, 0]}
-            minDistance={4}
-            maxDistance={35}
-            maxPolarAngle={Math.PI / 2 - 0.03}
-            enableDamping
-            dampingFactor={0.07}
-          />
+          {!introActive && (
+            <OrbitControls
+              target={[0, 0.2, 0]}
+              minDistance={7}
+              maxDistance={46}
+              maxPolarAngle={Math.PI / 2 - 0.03}
+              enableDamping
+              dampingFactor={0.07}
+            />
+          )}
         </Suspense>
       </Canvas>
 
@@ -611,9 +882,9 @@ export default function ProjectPage() {
               <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, textTransform: 'uppercase', fontSize: '0.7rem' }}>
                 Noochieverse World
               </Typography>
-              <Chip size="small" label={nightMode ? 'NIGHT' : 'DAY'} sx={{
+              <Chip size="small" label={nightMode ? 'NIGHT' : 'SOFT DAY'} sx={{
                 height: 18, borderRadius: 1.5,
-                bgcolor: nightMode ? '#3040a0' : '#000',
+                bgcolor: nightMode ? '#3040a0' : '#27241f',
                 color: '#fff', fontWeight: 700, fontSize: '0.58rem', letterSpacing: 1,
               }} />
             </Stack>
@@ -624,24 +895,6 @@ export default function ProjectPage() {
 
       {/* ── Top-right: controls ── */}
       <Stack direction="row" spacing={1} sx={{ position: 'absolute', top: 20, right: 20, zIndex: 12 }} alignItems="flex-start">
-        {/* Day/Night toggle */}
-        <Tooltip title={nightMode ? 'Switch to Day' : 'Switch to Night'} placement="bottom">
-          <IconButton
-            onClick={() => setNightMode((v) => !v)}
-            sx={{
-              bgcolor: nightMode ? 'rgba(12,14,30,0.88)' : 'rgba(255,255,255,0.88)',
-              border: nightMode ? '1px solid rgba(100,120,220,0.3)' : '1px solid rgba(0,0,0,0.15)',
-              color: nightMode ? '#c8d0ee' : '#111',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              borderRadius: 2.5,
-              '&:hover': { bgcolor: nightMode ? 'rgba(20,25,55,0.95)' : '#fff' },
-            }}
-          >
-            {nightMode ? <LightModeRoundedIcon sx={{ fontSize: 18 }} /> : <NightlightRoundedIcon sx={{ fontSize: 18 }} />}
-          </IconButton>
-        </Tooltip>
-
         {/* Ink controls toggle */}
         <Tooltip title="Ink Controls" placement="bottom">
           <IconButton
@@ -706,7 +959,7 @@ export default function ProjectPage() {
           bgcolor: nightMode ? 'rgba(10,12,26,0.75)' : 'rgba(255,255,255,0.80)',
           backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
         }}>
-          Drag to orbit · Scroll to zoom · {nightMode ? '🌙 Night mode' : '☀️ Day mode'} · Noochieverse Ink Shader
+          {introActive ? 'Entering the donut world · zooming into camp' : 'Drag to orbit · Scroll to zoom · Soft daylight ink scene'}
         </Typography>
       </Box>
     </Box>
