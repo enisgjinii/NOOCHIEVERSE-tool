@@ -33,25 +33,31 @@ const INTRO_END_TARGET = new THREE.Vector3(0, 0.2, 0)
 const INTRO_ENABLED = false
 const FARM_ASSET_SCALE_MULTIPLIER = 1.12
 const PLAYER_START_POSITION: [number, number, number] = [0, GROUND_Y, 10.5]
-const PLAYER_HEIGHT = 1.7
-const PLAYER_WALK_SPEED = 4.2
-const PLAYER_RUN_SPEED = 6.8
+const PLAYER_MODEL_SCALE = 0.58
+const PLAYER_HEIGHT = 1.02
+const PLAYER_RADIUS = 0.62
+const PLAYER_WALK_SPEED = 4.6
+const PLAYER_RUN_SPEED = 7.25
 const PLAYER_TURN_SPEED = 2.5
-const FOLLOW_CAMERA_HEIGHT = 2.85
-const FOLLOW_CAMERA_DISTANCE = 5.8
-const CAMPFIRE_INTERACTION_RADIUS = 2.85
-const CAMPFIRE_COLLISION_RADIUS = 1.1
+const FOLLOW_CAMERA_HEIGHT = 3.15
+const FOLLOW_CAMERA_DISTANCE = 7.2
 const WORLD_LIMIT_X = 18
 const WORLD_LIMIT_Z = 13.75
+const DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [0, GROUND_Y + 6.1, -28]
 
-type MovementKey = 'w' | 'a' | 's' | 'd' | 'shift'
+type MovementKey = 'w' | 'a' | 's' | 'd' | 'arrowup' | 'arrowleft' | 'arrowdown' | 'arrowright' | 'shift'
 type MovementState = Record<MovementKey, boolean>
+type HotspotId = 'campfire' | 'cabin' | 'tree-house' | 'bar'
 
 const EMPTY_MOVEMENT_STATE: MovementState = {
   w: false,
   a: false,
   s: false,
   d: false,
+  arrowup: false,
+  arrowleft: false,
+  arrowdown: false,
+  arrowright: false,
   shift: false,
 }
 
@@ -68,77 +74,94 @@ interface AssetDef {
   bobFreq?: number   // vertical bob frequency override
 }
 
+interface WorldCollider {
+  position: [number, number, number]
+  radius: number
+}
+
+interface HotspotDef {
+  id: HotspotId
+  title: string
+  badge: string
+  description: string
+  prompt: string
+  accent: string
+  position: [number, number, number]
+  radius: number
+  bullets: string[]
+}
+
 /* Every GLB from the public folder is placed somewhere */
 const PRIMARY_SCENE_ASSETS: AssetDef[] = [
   // ── Structures ──────────────────────────────
-  { url: `${BASE}/Cabin.glb`,                          pos: [-8.4, GROUND_Y, -4.8 ], size: 4.2, rot: 0.32 },
-  { url: `${BASE}/Tree%20House.glb`,                   pos: [ 9.8, GROUND_Y, -1.8 ], size: 5.0, rot: -0.2 },
-  { url: `${BASE}/Tent%20(1).glb`,                     pos: [ 2.8, GROUND_Y, -3.9 ], size: 1.95, rot: -0.5 },
-  { url: `${BASE}/Tent%20(2).glb`,                     pos: [ 5.4, GROUND_Y, -1.2 ], size: 1.8, rot:  1.1 },
-  { url: `${BASE}/Bar.glb`,                            pos: [-12.2, GROUND_Y,  5.2 ], size: 3.8, rot:  0.6 },
-  { url: `${BASE}/Vending%20Macine.glb`,               pos: [-6.3, GROUND_Y, -7.0 ], size: 1.2, rot: -0.9 },
+  { url: `${BASE}/Cabin.glb`,                          pos: [-10.9, GROUND_Y, -4.7 ], size: 4.2, rot: 0.28 },
+  { url: `${BASE}/Tree%20House.glb`,                   pos: [ 10.6, GROUND_Y, -5.4 ], size: 5.0, rot: -0.14 },
+  { url: `${BASE}/Tent%20(1).glb`,                     pos: [ 3.4, GROUND_Y, -4.2 ], size: 1.95, rot: -0.45 },
+  { url: `${BASE}/Tent%20(2).glb`,                     pos: [ 5.7, GROUND_Y, -2.9 ], size: 1.8, rot:  1.05 },
+  { url: `${BASE}/Bar.glb`,                            pos: [-13.4, GROUND_Y,  3.4 ], size: 3.8, rot:  0.56 },
+  { url: `${BASE}/Vending%20Macine.glb`,               pos: [-9.2, GROUND_Y,  1.2 ], size: 1.2, rot: -0.85 },
 
   // ── Vehicles ────────────────────────────────
-  { url: `${BASE}/Open%20Truck.glb`,                   pos: [ 12.0, GROUND_Y,  5.6 ], size: 3.0, rot: -0.7 },
-  { url: `${BASE}/Truck%20Armored.glb`,                pos: [-13.6, GROUND_Y, -1.8 ], size: 3.5, rot:  1.8 },
+  { url: `${BASE}/Open%20Truck.glb`,                   pos: [-9.0, GROUND_Y,  6.5 ], size: 3.0, rot: -0.45 },
+  { url: `${BASE}/Truck%20Armored.glb`,                pos: [-14.6, GROUND_Y, -0.6 ], size: 3.5, rot:  1.66 },
 
   // ── Focal elements ───────────────────────────
   { url: `${BASE}/Campfire.glb`,                       pos: [ 0,   GROUND_Y,  0   ], size: 0.9 },
 
   // ── Trees ────────────────────────────────────
-  { url: `${BASE}/Tree.glb`,                           pos: [ 4.8, GROUND_Y,  2.6 ], size: 2.9 },
-  { url: `${BASE}/Tree.glb`,                           pos: [-3.5, GROUND_Y,  5.8 ], size: 2.35, rot:  0.7 },
-  { url: `${BASE}/Tree.glb`,                           pos: [ 1.4, GROUND_Y, -6.6 ], size: 3.0, rot: -0.3 },
-  { url: `${BASE}/Tree%20(2).glb`,                     pos: [-8.8, GROUND_Y,  8.0 ], size: 3.6, rot:  0.5 },
-  { url: `${BASE}/Tree%20(6).glb`,                     pos: [ 13.0, GROUND_Y,  1.8 ], size: 3.0, rot: -1.0 },
-  { url: `${BASE}/Trees.glb`,                          pos: [ 7.4, GROUND_Y, -4.8 ], size: 5.2 },
-  { url: `${BASE}/Pine.glb`,                           pos: [-3.4, GROUND_Y, -5.4 ], size: 3.2, rot:  0.2 },
-  { url: `${BASE}/Pine%20(1).glb`,                     pos: [ 2.4, GROUND_Y,  7.9 ], size: 2.9, rot:  0.9 },
-  { url: `${BASE}/Pine%20Trees.glb`,                   pos: [-11.2, GROUND_Y, -5.5 ], size: 6.1 },
-  { url: `${BASE}/Birch%20Trees.glb`,                  pos: [ 9.2, GROUND_Y,  8.0 ], size: 4.6, rot: -0.3 },
-  { url: `${BASE}/Maple%20Trees.glb`,                  pos: [-7.4, GROUND_Y,  2.6 ], size: 3.9, rot: -0.4 },
-  { url: `${BASE}/Palm%20Trees.glb`,                   pos: [14.4, GROUND_Y, -3.8 ], size: 5.1, rot:  0.2 },
-  { url: `${BASE}/Dead%20Trees.glb`,                   pos: [-14.6,GROUND_Y,  3.9 ], size: 4.0, rot:  0.8 },
-  { url: `${BASE}/Dead%20Trees-F5I0Q7TwO5.glb`,        pos: [ 12.4, GROUND_Y, -8.4 ], size: 4.5, rot: -0.5 },
+  { url: `${BASE}/Tree.glb`,                           pos: [ 6.2, GROUND_Y,  7.4 ], size: 2.9 },
+  { url: `${BASE}/Tree.glb`,                           pos: [-5.8, GROUND_Y,  7.1 ], size: 2.35, rot:  0.7 },
+  { url: `${BASE}/Tree.glb`,                           pos: [ 4.3, GROUND_Y, -8.5 ], size: 3.0, rot: -0.3 },
+  { url: `${BASE}/Tree%20(2).glb`,                     pos: [-10.2, GROUND_Y,  8.8 ], size: 3.6, rot:  0.5 },
+  { url: `${BASE}/Tree%20(6).glb`,                     pos: [ 13.1, GROUND_Y,  2.7 ], size: 3.0, rot: -1.0 },
+  { url: `${BASE}/Trees.glb`,                          pos: [ 9.4, GROUND_Y,  8.1 ], size: 5.2 },
+  { url: `${BASE}/Pine.glb`,                           pos: [-2.1, GROUND_Y, -10.4 ], size: 3.2, rot:  0.2 },
+  { url: `${BASE}/Pine%20(1).glb`,                     pos: [ 2.8, GROUND_Y,  10.6 ], size: 2.9, rot:  0.9 },
+  { url: `${BASE}/Pine%20Trees.glb`,                   pos: [-12.8, GROUND_Y, -8.6 ], size: 6.1 },
+  { url: `${BASE}/Birch%20Trees.glb`,                  pos: [ 11.4, GROUND_Y,  10.1 ], size: 4.6, rot: -0.3 },
+  { url: `${BASE}/Maple%20Trees.glb`,                  pos: [-8.8, GROUND_Y,  0.7 ], size: 3.9, rot: -0.4 },
+  { url: `${BASE}/Palm%20Trees.glb`,                   pos: [14.6, GROUND_Y, -8.8 ], size: 5.1, rot:  0.2 },
+  { url: `${BASE}/Dead%20Trees.glb`,                   pos: [-15.0,GROUND_Y,  7.5 ], size: 4.0, rot:  0.8 },
+  { url: `${BASE}/Dead%20Trees-F5I0Q7TwO5.glb`,        pos: [ 13.8, GROUND_Y, -11.1 ], size: 4.5, rot: -0.5 },
 
   // ── Vegetation / props ───────────────────────
-  { url: `${BASE}/Rocks.glb`,                          pos: [ 1.8, GROUND_Y, -2.1 ], size: 0.95, rot:  0.6 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [-3.6, GROUND_Y,  1.6 ], size: 0.65, rot:  1.3 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [ 3.0, GROUND_Y,  3.0 ], size: 0.55, rot: -0.8 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [-7.8, GROUND_Y, -2.9 ], size: 1.2,  rot:  2.1 },
-  { url: `${BASE}/Rocks.glb`,                          pos: [ 6.6, GROUND_Y,  6.4 ], size: 0.8,  rot:  0.3 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [ 1.8, GROUND_Y, -2.8 ], size: 0.95, rot:  0.6 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [-2.1, GROUND_Y, -2.3 ], size: 0.65, rot:  1.3 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [ 3.2, GROUND_Y,  2.6 ], size: 0.55, rot: -0.8 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [-6.8, GROUND_Y, -3.9 ], size: 1.2,  rot:  2.1 },
+  { url: `${BASE}/Rocks.glb`,                          pos: [ 7.8, GROUND_Y,  6.8 ], size: 0.8,  rot:  0.3 },
 
-  { url: `${BASE}/Flowers.glb`,                        pos: [ 1.0, GROUND_Y,  1.3 ], size: 0.56 },
-  { url: `${BASE}/Flowers.glb`,                        pos: [-1.9, GROUND_Y, -1.0 ], size: 0.48, rot:  1.5 },
-  { url: `${BASE}/Flowers.glb`,                        pos: [-0.8, GROUND_Y,  2.8 ], size: 0.44 },
-  { url: `${BASE}/Flowers.glb`,                        pos: [ 4.5, GROUND_Y,  4.6 ], size: 0.52, rot:  0.8 },
-  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [-2.6, GROUND_Y,  2.0 ], size: 0.95, rot: -0.4 },
-  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [ 5.9, GROUND_Y, -5.3 ], size: 1.10, rot:  0.7 },
-  { url: `${BASE}/generic%20flower%203.glb`,           pos: [ 7.0, GROUND_Y,  0.8 ], size: 0.62, rot:  1.2 },
-  { url: `${BASE}/generic%20flower%203.glb`,           pos: [-4.8, GROUND_Y,  3.6 ], size: 0.52, rot: -0.3 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [ 2.4, GROUND_Y,  4.8 ], size: 0.56 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [-3.8, GROUND_Y,  4.2 ], size: 0.48, rot:  1.5 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [-1.6, GROUND_Y, -3.6 ], size: 0.44 },
+  { url: `${BASE}/Flowers.glb`,                        pos: [ 5.9, GROUND_Y, -6.8 ], size: 0.52, rot:  0.8 },
+  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [-7.2, GROUND_Y, -3.6 ], size: 0.95, rot: -0.4 },
+  { url: `${BASE}/Flower%20Bushes.glb`,                pos: [ 8.0, GROUND_Y, -5.1 ], size: 1.10, rot:  0.7 },
+  { url: `${BASE}/generic%20flower%203.glb`,           pos: [ 6.5, GROUND_Y,  2.2 ], size: 0.62, rot:  1.2 },
+  { url: `${BASE}/generic%20flower%203.glb`,           pos: [-5.4, GROUND_Y,  1.8 ], size: 0.52, rot: -0.3 },
 
-  { url: `${BASE}/Grass.glb`,                          pos: [ 3.1, GROUND_Y,  0.5 ], size: 0.72 },
-  { url: `${BASE}/Grass.glb`,                          pos: [-1.8, GROUND_Y,  3.7 ], size: 0.58, rot:  1.1 },
-  { url: `${BASE}/Grass.glb`,                          pos: [ 0.0, GROUND_Y,  4.3 ], size: 0.66, rot:  0.4 },
-  { url: `${BASE}/Grass2.glb`,                         pos: [-5.6, GROUND_Y,  0.3 ], size: 0.84, rot: -0.6 },
-  { url: `${BASE}/Grass2.glb`,                         pos: [ 4.8, GROUND_Y, -1.1 ], size: 0.69, rot:  1.8 },
-  { url: `${BASE}/Clover.glb`,                         pos: [-1.2, GROUND_Y,  1.7 ], size: 0.37 },
-  { url: `${BASE}/Clover.glb`,                         pos: [ 2.0, GROUND_Y,  2.2 ], size: 0.34, rot:  0.9 },
+  { url: `${BASE}/Grass.glb`,                          pos: [ 3.2, GROUND_Y,  5.4 ], size: 0.72 },
+  { url: `${BASE}/Grass.glb`,                          pos: [-2.6, GROUND_Y,  5.9 ], size: 0.58, rot:  1.1 },
+  { url: `${BASE}/Grass.glb`,                          pos: [ 1.0, GROUND_Y,  6.5 ], size: 0.66, rot:  0.4 },
+  { url: `${BASE}/Grass2.glb`,                         pos: [-6.2, GROUND_Y,  0.7 ], size: 0.84, rot: -0.6 },
+  { url: `${BASE}/Grass2.glb`,                         pos: [ 5.4, GROUND_Y, -0.8 ], size: 0.69, rot:  1.8 },
+  { url: `${BASE}/Clover.glb`,                         pos: [-1.7, GROUND_Y,  2.6 ], size: 0.37 },
+  { url: `${BASE}/Clover.glb`,                         pos: [ 2.7, GROUND_Y,  3.0 ], size: 0.34, rot:  0.9 },
 
-  { url: `${BASE}/Bushes.glb`,                         pos: [-4.8, GROUND_Y, -0.6 ], size: 1.55, rot:  0.5 },
-  { url: `${BASE}/Bushes.glb`,                         pos: [ 6.8, GROUND_Y,  3.6 ], size: 1.35, rot: -1.2 },
-  { url: `${BASE}/Small%20Plant.glb`,                  pos: [-1.4, GROUND_Y, -1.6 ], size: 0.44 },
-  { url: `${BASE}/Small%20Plant.glb`,                  pos: [ 3.8, GROUND_Y,  1.2 ], size: 0.40, rot:  2.0 },
-  { url: `${BASE}/Green%20Succulent.glb`,              pos: [ 0.6, GROUND_Y, -1.2 ], size: 0.36 },
-  { url: `${BASE}/Green%20Succulent.glb`,              pos: [-4.2, GROUND_Y,  4.8 ], size: 0.47, rot:  0.6 },
-  { url: `${BASE}/Seed.glb`,                           pos: [ 1.6, GROUND_Y, -0.7 ], size: 0.27 },
-  { url: `${BASE}/Seed.glb`,                           pos: [-0.9, GROUND_Y,  0.8 ], size: 0.24, rot:  1.4 },
+  { url: `${BASE}/Bushes.glb`,                         pos: [-5.1, GROUND_Y, -1.2 ], size: 1.55, rot:  0.5 },
+  { url: `${BASE}/Bushes.glb`,                         pos: [ 7.1, GROUND_Y,  3.7 ], size: 1.35, rot: -1.2 },
+  { url: `${BASE}/Small%20Plant.glb`,                  pos: [-2.1, GROUND_Y, -2.0 ], size: 0.44 },
+  { url: `${BASE}/Small%20Plant.glb`,                  pos: [ 4.1, GROUND_Y,  1.5 ], size: 0.40, rot:  2.0 },
+  { url: `${BASE}/Green%20Succulent.glb`,              pos: [ 1.2, GROUND_Y, -2.0 ], size: 0.36 },
+  { url: `${BASE}/Green%20Succulent.glb`,              pos: [-4.6, GROUND_Y,  5.1 ], size: 0.47, rot:  0.6 },
+  { url: `${BASE}/Seed.glb`,                           pos: [ 2.1, GROUND_Y, -1.8 ], size: 0.27 },
+  { url: `${BASE}/Seed.glb`,                           pos: [-1.6, GROUND_Y,  1.1 ], size: 0.24, rot:  1.4 },
 
   // ── Veggies (scattered like a garden) ───────
-  { url: `${BASE}/Carrot.glb`,                         pos: [-8.8, GROUND_Y,  9.3 ], size: 0.58 },
-  { url: `${BASE}/Beet.glb`,                           pos: [-8.0, GROUND_Y,  10.0], size: 0.53, rot:  0.3 },
-  { url: `${BASE}/Radish.glb`,                         pos: [-9.6, GROUND_Y,  10.3], size: 0.52, rot: -0.5 },
-  { url: `${BASE}/Turnip.glb`,                         pos: [-8.2, GROUND_Y,  11.0], size: 0.58, rot:  1.0 },
+  { url: `${BASE}/Carrot.glb`,                         pos: [-9.2, GROUND_Y,  9.7 ], size: 0.58 },
+  { url: `${BASE}/Beet.glb`,                           pos: [-8.3, GROUND_Y,  10.4], size: 0.53, rot:  0.3 },
+  { url: `${BASE}/Radish.glb`,                         pos: [-10.1, GROUND_Y,  10.8], size: 0.52, rot: -0.5 },
+  { url: `${BASE}/Turnip.glb`,                         pos: [-8.7, GROUND_Y,  11.4], size: 0.58, rot:  1.0 },
 
   // ── Clouds ───────────────────────────────────
   { url: `${BASE}/Cloud.glb`,              pos: [  0.0, 6.7, -3.0 ], size: 3.1, kind: 'cloud' },
@@ -150,34 +173,40 @@ const PRIMARY_SCENE_ASSETS: AssetDef[] = [
 ]
 
 const DETAIL_ASSETS: AssetDef[] = [
-  { url: `${BASE}/Rocks.glb`,                pos: [-1.6, GROUND_Y, -2.8], size: 0.48, rot: 0.3 },
-  { url: `${BASE}/Rocks.glb`,                pos: [ 2.7, GROUND_Y, -3.0], size: 0.42, rot: 1.1 },
-  { url: `${BASE}/Rocks.glb`,                pos: [ 4.9, GROUND_Y, -2.2], size: 0.36, rot: 2.1 },
-  { url: `${BASE}/Rocks.glb`,                pos: [ 6.4, GROUND_Y, -0.9], size: 0.38, rot: 0.7 },
-  { url: `${BASE}/Rocks.glb`,                pos: [-5.8, GROUND_Y, -4.8], size: 0.55, rot: 0.5 },
-  { url: `${BASE}/Rocks.glb`,                pos: [ 8.5, GROUND_Y,  3.5], size: 0.46, rot: 1.9 },
-  { url: `${BASE}/Flowers.glb`,              pos: [-2.6, GROUND_Y, -2.0], size: 0.34, rot: 0.4 },
-  { url: `${BASE}/Flowers.glb`,              pos: [ 1.6, GROUND_Y, -2.4], size: 0.32, rot: 1.0 },
-  { url: `${BASE}/Flowers.glb`,              pos: [ 3.8, GROUND_Y, -2.7], size: 0.30, rot: 1.7 },
-  { url: `${BASE}/Flowers.glb`,              pos: [ 5.8, GROUND_Y, -1.6], size: 0.33, rot: 0.6 },
-  { url: `${BASE}/Flower%20Bushes.glb`,      pos: [-6.5, GROUND_Y, -3.8], size: 0.82, rot: 1.4 },
-  { url: `${BASE}/Flower%20Bushes.glb`,      pos: [ 8.2, GROUND_Y,  2.4], size: 0.86, rot: -0.8 },
-  { url: `${BASE}/Grass.glb`,                pos: [-2.2, GROUND_Y,  4.8], size: 0.46, rot: 0.9 },
-  { url: `${BASE}/Grass.glb`,                pos: [ 2.4, GROUND_Y,  5.2], size: 0.44, rot: 0.2 },
-  { url: `${BASE}/Grass2.glb`,               pos: [ 6.9, GROUND_Y,  4.8], size: 0.56, rot: -0.4 },
-  { url: `${BASE}/Grass2.glb`,               pos: [-7.4, GROUND_Y,  4.6], size: 0.58, rot: 0.7 },
-  { url: `${BASE}/Clover.glb`,               pos: [-0.4, GROUND_Y, -1.8], size: 0.25, rot: 0.5 },
-  { url: `${BASE}/Clover.glb`,               pos: [ 0.9, GROUND_Y,  2.6], size: 0.26, rot: 1.1 },
-  { url: `${BASE}/Small%20Plant.glb`,        pos: [-4.5, GROUND_Y,  5.6], size: 0.34, rot: 0.9 },
-  { url: `${BASE}/Small%20Plant.glb`,        pos: [ 6.1, GROUND_Y, -4.2], size: 0.36, rot: 1.8 },
-  { url: `${BASE}/Green%20Succulent.glb`,    pos: [ 4.4, GROUND_Y,  1.8], size: 0.31, rot: 1.7 },
-  { url: `${BASE}/Green%20Succulent.glb`,    pos: [-2.8, GROUND_Y,  3.6], size: 0.33, rot: 0.4 },
-  { url: `${BASE}/Bushes.glb`,               pos: [-9.0, GROUND_Y,  0.8], size: 1.02, rot: 0.3 },
-  { url: `${BASE}/Bushes.glb`,               pos: [ 10.2, GROUND_Y,  0.4], size: 0.94, rot: -0.6 },
-  { url: `${BASE}/Carrot.glb`,               pos: [-9.4, GROUND_Y,  8.9], size: 0.34, rot: 0.6 },
-  { url: `${BASE}/Turnip.glb`,               pos: [-7.3, GROUND_Y,  10.7], size: 0.36, rot: 0.2 },
-  { url: `${BASE}/Cloud.glb`,                pos: [ 13.6, 7.4,  2.8], size: 1.8, kind: 'cloud', rot: 0.2 },
-  { url: `${BASE}/Cloud.glb`,                pos: [-13.8, 7.0, -1.4], size: 1.9, kind: 'cloud', rot: -0.4 },
+  { url: `${BASE}/Rocks.glb`,                pos: [-0.9, GROUND_Y, -3.8], size: 0.48, rot: 0.3 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 2.8, GROUND_Y, -4.0], size: 0.42, rot: 1.1 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 5.1, GROUND_Y, -3.0], size: 0.36, rot: 2.1 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 7.0, GROUND_Y, -1.7], size: 0.38, rot: 0.7 },
+  { url: `${BASE}/Rocks.glb`,                pos: [-7.7, GROUND_Y, -5.6], size: 0.55, rot: 0.5 },
+  { url: `${BASE}/Rocks.glb`,                pos: [ 9.3, GROUND_Y,  4.7], size: 0.46, rot: 1.9 },
+  { url: `${BASE}/Flowers.glb`,              pos: [-4.8, GROUND_Y,  3.1], size: 0.34, rot: 0.4 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 1.9, GROUND_Y, -4.9], size: 0.32, rot: 1.0 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 4.1, GROUND_Y, -5.4], size: 0.30, rot: 1.7 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 6.5, GROUND_Y, -2.7], size: 0.33, rot: 0.6 },
+  { url: `${BASE}/Flower%20Bushes.glb`,      pos: [-8.4, GROUND_Y, -4.9], size: 0.82, rot: 1.4 },
+  { url: `${BASE}/Flower%20Bushes.glb`,      pos: [ 9.0, GROUND_Y,  3.4], size: 0.86, rot: -0.8 },
+  { url: `${BASE}/Grass.glb`,                pos: [-3.5, GROUND_Y,  6.6], size: 0.46, rot: 0.9 },
+  { url: `${BASE}/Grass.glb`,                pos: [ 3.9, GROUND_Y,  7.1], size: 0.44, rot: 0.2 },
+  { url: `${BASE}/Grass2.glb`,               pos: [ 7.7, GROUND_Y,  5.8], size: 0.56, rot: -0.4 },
+  { url: `${BASE}/Grass2.glb`,               pos: [-8.6, GROUND_Y,  5.5], size: 0.58, rot: 0.7 },
+  { url: `${BASE}/Clover.glb`,               pos: [-0.2, GROUND_Y, -2.8], size: 0.25, rot: 0.5 },
+  { url: `${BASE}/Clover.glb`,               pos: [ 1.4, GROUND_Y,  3.9], size: 0.26, rot: 1.1 },
+  { url: `${BASE}/Small%20Plant.glb`,        pos: [-5.2, GROUND_Y,  6.8], size: 0.34, rot: 0.9 },
+  { url: `${BASE}/Small%20Plant.glb`,        pos: [ 7.2, GROUND_Y, -6.0], size: 0.36, rot: 1.8 },
+  { url: `${BASE}/Green%20Succulent.glb`,    pos: [ 4.8, GROUND_Y,  2.8], size: 0.31, rot: 1.7 },
+  { url: `${BASE}/Green%20Succulent.glb`,    pos: [-3.6, GROUND_Y,  4.8], size: 0.33, rot: 0.4 },
+  { url: `${BASE}/Bushes.glb`,               pos: [-10.3, GROUND_Y,  1.2], size: 1.02, rot: 0.3 },
+  { url: `${BASE}/Bushes.glb`,               pos: [ 11.3, GROUND_Y,  0.9], size: 0.94, rot: -0.6 },
+  { url: `${BASE}/Carrot.glb`,               pos: [-10.3, GROUND_Y,  9.1], size: 0.34, rot: 0.6 },
+  { url: `${BASE}/Turnip.glb`,               pos: [-7.8, GROUND_Y,  11.0], size: 0.36, rot: 0.2 },
+  { url: `${BASE}/Cloud.glb`,                pos: [ 13.8, 7.4,  3.2], size: 1.8, kind: 'cloud', rot: 0.2 },
+  { url: `${BASE}/Cloud.glb`,                pos: [-13.8, 7.0, -1.8], size: 1.9, kind: 'cloud', rot: -0.4 },
+  { url: `${BASE}/Grass.glb`,                pos: [ 8.2, GROUND_Y, -7.2], size: 0.52, rot: 1.4 },
+  { url: `${BASE}/Grass2.glb`,               pos: [-9.8, GROUND_Y, -6.8], size: 0.66, rot: -0.2 },
+  { url: `${BASE}/Flowers.glb`,              pos: [ 10.2, GROUND_Y, -6.5], size: 0.29, rot: 0.3 },
+  { url: `${BASE}/Flowers.glb`,              pos: [-10.8, GROUND_Y, -3.3], size: 0.31, rot: 1.3 },
+  { url: `${BASE}/Bushes.glb`,               pos: [ 12.4, GROUND_Y, -7.4], size: 0.82, rot: 0.8 },
+  { url: `${BASE}/Clover.glb`,               pos: [-6.3, GROUND_Y,  8.0], size: 0.24, rot: 0.6 },
 ]
 
 const SCENE_ASSETS: AssetDef[] = [...PRIMARY_SCENE_ASSETS, ...DETAIL_ASSETS]
@@ -188,6 +217,96 @@ const DETAIL_CLOUD_ASSETS = DETAIL_ASSETS.filter((asset) => asset.kind === 'clou
 
 /* ── Campfire light positions ───────────────── */
 const CAMPFIRE_POS = new THREE.Vector3(0, GROUND_Y + 0.3, 0)
+const WORLD_COLLIDERS: WorldCollider[] = [
+  { position: [-10.9, GROUND_Y, -4.7], radius: 1.95 },
+  { position: [10.6, GROUND_Y, -5.4], radius: 2.2 },
+  { position: [3.4, GROUND_Y, -4.2], radius: 1.05 },
+  { position: [5.7, GROUND_Y, -2.9], radius: 1.05 },
+  { position: [-13.4, GROUND_Y, 3.4], radius: 1.8 },
+  { position: [-9.2, GROUND_Y, 1.2], radius: 0.72 },
+  { position: [-9.0, GROUND_Y, 6.5], radius: 1.5 },
+  { position: [-14.6, GROUND_Y, -0.6], radius: 1.6 },
+  { position: [0, GROUND_Y, 0], radius: 1.05 },
+  { position: [6.2, GROUND_Y, 7.4], radius: 0.95 },
+  { position: [-5.8, GROUND_Y, 7.1], radius: 0.92 },
+  { position: [4.3, GROUND_Y, -8.5], radius: 0.98 },
+  { position: [-10.2, GROUND_Y, 8.8], radius: 1.12 },
+  { position: [13.1, GROUND_Y, 2.7], radius: 0.96 },
+  { position: [9.4, GROUND_Y, 8.1], radius: 1.75 },
+  { position: [-2.1, GROUND_Y, -10.4], radius: 1.05 },
+  { position: [2.8, GROUND_Y, 10.6], radius: 0.94 },
+  { position: [-12.8, GROUND_Y, -8.6], radius: 1.95 },
+  { position: [11.4, GROUND_Y, 10.1], radius: 1.8 },
+  { position: [-8.8, GROUND_Y, 0.7], radius: 1.55 },
+  { position: [14.6, GROUND_Y, -8.8], radius: 1.75 },
+  { position: [-15.0, GROUND_Y, 7.5], radius: 1.58 },
+  { position: [13.8, GROUND_Y, -11.1], radius: 1.6 },
+]
+
+const EXPLORATION_HOTSPOTS: HotspotDef[] = [
+  {
+    id: 'campfire',
+    title: 'Campfire Circle',
+    badge: 'Story Hub',
+    description: 'A cozy proof that the world can present content spatially: arrive somewhere, trigger a prompt, and reveal an experience right inside the scene.',
+    prompt: 'Explore the campfire circle',
+    accent: '#f5b74a',
+    position: [0, GROUND_Y, 0],
+    radius: 2.9,
+    bullets: [
+      'Perfect for intros, lore, welcome moments, and central navigation hubs.',
+      'Use it for event popups, onboarding, or curated scene storytelling.',
+      'The nearby collision volume keeps the fire readable without editing the original asset.',
+    ],
+  },
+  {
+    id: 'cabin',
+    title: 'Cabin Portal',
+    badge: 'Studio Room',
+    description: 'This area can act like a physical menu destination: approach the cabin to enter a studio, creator room, or product showcase.',
+    prompt: 'Open the cabin portal',
+    accent: '#8bc6ff',
+    position: [-10.9, GROUND_Y, -4.7],
+    radius: 3.1,
+    bullets: [
+      'Great place for About, Creator Profile, or behind-the-scenes content.',
+      'Could transition into an interior scene without changing the world layout.',
+      'The invisible collider makes the cabin feel solid while the art stays untouched.',
+    ],
+  },
+  {
+    id: 'tree-house',
+    title: 'Tree House Lookout',
+    badge: 'Gallery Deck',
+    description: 'A higher-energy landmark for showcasing featured worlds, collections, or visual stories with a more adventurous vibe.',
+    prompt: 'Climb into the tree house',
+    accent: '#8fe3b0',
+    position: [10.6, GROUND_Y, -5.4],
+    radius: 3.25,
+    bullets: [
+      'Ideal for featured collections, drops, galleries, or seasonal scenes.',
+      'Can become a chapter selector or cinematic reveal point.',
+      'Feels like a destination rather than a normal button, which is exactly the magic here.',
+    ],
+  },
+  {
+    id: 'bar',
+    title: 'Community Bar',
+    badge: 'Social Hub',
+    description: 'A social hotspot that can become a lounge for updates, multiplayer meetups later, or a casual changelog / news corner now.',
+    prompt: 'Step into the community bar',
+    accent: '#f28bb3',
+    position: [-13.4, GROUND_Y, 3.4],
+    radius: 2.9,
+    bullets: [
+      'Excellent for announcements, events, community links, or voice spaces.',
+      'Could become a multiplayer gathering area later without redoing the environment.',
+      'Keeping interaction tied to place makes the whole world feel more intentional.',
+    ],
+  },
+]
+
+const HOTSPOT_BY_ID = Object.fromEntries(EXPLORATION_HOTSPOTS.map((hotspot) => [hotspot.id, hotspot])) as Record<HotspotId, HotspotDef>
 
 function isInteractiveTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -498,6 +617,37 @@ function fadeInRange(progress: number, start: number, end: number) {
   return easeInOutCubic(normalized)
 }
 
+function resolveWorldCollisions(nextPosition: THREE.Vector3, scratch: THREE.Vector3) {
+  for (let iteration = 0; iteration < 3; iteration += 1) {
+    let adjusted = false
+
+    for (const collider of WORLD_COLLIDERS) {
+      scratch.set(nextPosition.x - collider.position[0], 0, nextPosition.z - collider.position[2])
+      const minimumDistance = PLAYER_RADIUS + collider.radius
+      const distanceSq = scratch.lengthSq()
+
+      if (distanceSq >= minimumDistance ** 2) continue
+
+      if (distanceSq === 0) {
+        scratch.set(0, 0, 1)
+      } else {
+        scratch.normalize()
+      }
+
+      scratch.setLength(minimumDistance)
+      nextPosition.x = collider.position[0] + scratch.x
+      nextPosition.z = collider.position[2] + scratch.z
+      adjusted = true
+    }
+
+    if (!adjusted) break
+  }
+
+  nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -WORLD_LIMIT_X, WORLD_LIMIT_X)
+  nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -WORLD_LIMIT_Z, WORLD_LIMIT_Z)
+  nextPosition.y = GROUND_Y
+}
+
 function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode: boolean }) {
   const { scene } = useGLTF(DONUT_WORLD_URL)
   const opacity = fadeOutRange(progress, 0.84, 0.985)
@@ -548,6 +698,54 @@ function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode:
 
   return (
     <group position={[0, GROUND_Y + 1.2, 0]} visible={opacity > 0.001}>
+      <primitive object={processed} />
+    </group>
+  )
+}
+
+function DistantDonutWorld({ nightMode }: { nightMode: boolean }) {
+  const { scene } = useGLTF(DONUT_WORLD_URL)
+  const toonGradient = useMemo(() => makeToonGradient([148, 180, 210, 236, 250]), [])
+  const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
+
+  const processed = useMemo(() => {
+    const clone = scene.clone(true)
+    clone.position.set(0, 0, 0)
+    clone.rotation.set(0, 0, 0)
+    clone.scale.set(1, 1, 1)
+
+    clone.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return
+      const origMat = Array.isArray(child.material) ? child.material[0] : child.material
+      const origColor = (origMat as THREE.MeshStandardMaterial)?.color?.clone() ?? new THREE.Color('#ffffff')
+      const origMap = (origMat as THREE.MeshStandardMaterial)?.map ?? null
+      child.material = new THREE.MeshToonMaterial({
+        color: origColor,
+        map: origMap,
+        gradientMap: nightMode ? nightGradient : toonGradient,
+        transparent: true,
+        opacity: 0.9,
+      })
+    })
+
+    const box = new THREE.Box3().setFromObject(clone)
+    const size = box.getSize(new THREE.Vector3())
+    const maxDim = Math.max(size.x, size.y, size.z)
+    if (maxDim > 0) clone.scale.setScalar(8.2 / maxDim)
+
+    const centeredBox = new THREE.Box3().setFromObject(clone)
+    if (!centeredBox.isEmpty()) {
+      const center = centeredBox.getCenter(new THREE.Vector3())
+      clone.position.x = -center.x
+      clone.position.z = -center.z
+      clone.position.y = -center.y
+    }
+
+    return clone
+  }, [scene, nightMode, toonGradient, nightGradient])
+
+  return (
+    <group position={DONUT_WORLD_LANDMARK_POSITION} rotation={[0, 0.16, 0]}>
       <primitive object={processed} />
     </group>
   )
@@ -674,8 +872,8 @@ function PlayerController({
         return
       }
 
-      if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
-        pressedRef.current[key] = true
+      if (key === 'w' || key === 'a' || key === 's' || key === 'd' || key === 'arrowup' || key === 'arrowleft' || key === 'arrowdown' || key === 'arrowright') {
+        pressedRef.current[key as MovementKey] = true
         event.preventDefault()
       }
     }
@@ -687,8 +885,8 @@ function PlayerController({
         return
       }
 
-      if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
-        pressedRef.current[key] = false
+      if (key === 'w' || key === 'a' || key === 's' || key === 'd' || key === 'arrowup' || key === 'arrowleft' || key === 'arrowdown' || key === 'arrowright') {
+        pressedRef.current[key as MovementKey] = false
       }
     }
 
@@ -713,8 +911,8 @@ function PlayerController({
     const player = playerRef.current
     if (!player) return
 
-    const moveAxis = Number(pressedRef.current.w) - Number(pressedRef.current.s)
-    const turnAxis = Number(pressedRef.current.a) - Number(pressedRef.current.d)
+    const moveAxis = Number(pressedRef.current.w || pressedRef.current.arrowup) - Number(pressedRef.current.s || pressedRef.current.arrowdown)
+    const turnAxis = Number(pressedRef.current.a || pressedRef.current.arrowleft) - Number(pressedRef.current.d || pressedRef.current.arrowright)
     const isMoving = enabled && moveAxis !== 0
 
     if (enabled) {
@@ -726,18 +924,7 @@ function PlayerController({
 
         nextPosition.copy(player.position)
         nextPosition.addScaledVector(forward, moveAxis * speed * delta)
-        nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -WORLD_LIMIT_X, WORLD_LIMIT_X)
-        nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -WORLD_LIMIT_Z, WORLD_LIMIT_Z)
-        nextPosition.y = GROUND_Y
-
-        obstacleOffset.copy(nextPosition).sub(CAMPFIRE_POS)
-        obstacleOffset.y = 0
-        if (obstacleOffset.lengthSq() < CAMPFIRE_COLLISION_RADIUS ** 2) {
-          if (obstacleOffset.lengthSq() === 0) obstacleOffset.set(0, 0, 1)
-          obstacleOffset.setLength(CAMPFIRE_COLLISION_RADIUS)
-          nextPosition.copy(CAMPFIRE_POS).add(obstacleOffset)
-          nextPosition.y = GROUND_Y
-        }
+        resolveWorldCollisions(nextPosition, obstacleOffset)
 
         player.position.copy(nextPosition)
       }
@@ -767,9 +954,9 @@ function PlayerController({
   })
 
   return (
-    <group ref={playerRef} position={PLAYER_START_POSITION}>
+    <group ref={playerRef} position={PLAYER_START_POSITION} scale={PLAYER_MODEL_SCALE}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-        <circleGeometry args={[0.65, 24]} />
+        <circleGeometry args={[0.52, 24]} />
         <meshBasicMaterial color="#000000" transparent opacity={0.16} />
       </mesh>
 
@@ -862,27 +1049,26 @@ function FollowCamera({
   return null
 }
 
-function InteractionZone({
+function HotspotDetector({
   active,
   playerRef,
-  position,
-  radius,
   onChange,
 }: {
   active: boolean
   playerRef: RefObject<THREE.Group | null>
-  position: [number, number, number]
-  radius: number
-  onChange: (inside: boolean) => void
+  onChange: (hotspotId: HotspotId | null) => void
 }) {
-  const insideRef = useRef(false)
-  const zoneCenter = useMemo(() => new THREE.Vector3(...position), [position])
+  const currentHotspotRef = useRef<HotspotId | null>(null)
+  const centers = useMemo(
+    () => EXPLORATION_HOTSPOTS.map((hotspot) => ({ hotspot, center: new THREE.Vector3(...hotspot.position) })),
+    [],
+  )
 
   useFrame(() => {
     if (!active) {
-      if (insideRef.current) {
-        insideRef.current = false
-        onChange(false)
+      if (currentHotspotRef.current) {
+        currentHotspotRef.current = null
+        onChange(null)
       }
       return
     }
@@ -890,17 +1076,27 @@ function InteractionZone({
     const player = playerRef.current
     if (!player) return
 
-    const isInside = player.position.distanceTo(zoneCenter) <= radius
-    if (isInside !== insideRef.current) {
-      insideRef.current = isInside
-      onChange(isInside)
+    let nearestHotspot: HotspotId | null = null
+    let nearestDistance = Number.POSITIVE_INFINITY
+
+    for (const { hotspot, center } of centers) {
+      const distance = player.position.distanceTo(center)
+      if (distance <= hotspot.radius && distance < nearestDistance) {
+        nearestDistance = distance
+        nearestHotspot = hotspot.id
+      }
+    }
+
+    if (nearestHotspot !== currentHotspotRef.current) {
+      currentHotspotRef.current = nearestHotspot
+      onChange(nearestHotspot)
     }
   })
 
   return null
 }
 
-function CampfireInteractionMarker({ active }: { active: boolean }) {
+function HotspotMarker({ hotspot, active }: { hotspot: HotspotDef; active: boolean }) {
   const ringRef = useRef<THREE.Mesh>(null)
   const orbRef = useRef<THREE.Mesh>(null)
 
@@ -917,14 +1113,14 @@ function CampfireInteractionMarker({ active }: { active: boolean }) {
   })
 
   return (
-    <group position={[CAMPFIRE_POS.x, GROUND_Y + 1.55, CAMPFIRE_POS.z]}>
+    <group position={[hotspot.position[0], GROUND_Y + 1.55, hotspot.position[2]]}>
       <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[1.18, 0.04, 12, 48]} />
-        <meshBasicMaterial color={active ? '#fff3bf' : '#f6d56a'} transparent opacity={active ? 0.95 : 0.55} />
+        <meshBasicMaterial color={active ? hotspot.accent : '#d8d2c5'} transparent opacity={active ? 0.95 : 0.4} />
       </mesh>
       <mesh ref={orbRef} position={[0, 0.52, 0]}>
         <sphereGeometry args={[0.12, 12, 12]} />
-        <meshBasicMaterial color="#fff4ca" transparent opacity={0.92} />
+        <meshBasicMaterial color={active ? '#fffdf5' : hotspot.accent} transparent opacity={active ? 0.95 : 0.82} />
       </mesh>
     </group>
   )
@@ -952,8 +1148,8 @@ interface SceneContentProps {
   onIntroProgress: (progress: number) => void
   playerRef: RefObject<THREE.Group | null>
   playerControlsEnabled: boolean
-  onCampfireProximityChange: (inside: boolean) => void
-  nearCampfire: boolean
+  onHotspotChange: (hotspotId: HotspotId | null) => void
+  activeHotspotId: HotspotId | null
 }
 
 function SceneContent({
@@ -968,8 +1164,8 @@ function SceneContent({
   onIntroProgress,
   playerRef,
   playerControlsEnabled,
-  onCampfireProximityChange,
-  nearCampfire,
+  onHotspotChange,
+  activeHotspotId,
 }: SceneContentProps) {
   const groundOpacity = introActive ? fadeInRange(introProgress, 0.9, 0.965) : 1
   const primaryOpacity = introActive ? fadeInRange(introProgress, 0.935, 0.985) : 1
@@ -1003,10 +1199,13 @@ function SceneContent({
       {nightMode && <Stars />}
 
       {introActive && <IntroDonutWorld progress={introProgress} nightMode={nightMode} />}
+      {!introActive && <DistantDonutWorld nightMode={nightMode} />}
       <GroundPlane nightMode={nightMode} opacity={groundOpacity} />
       <Particles nightMode={nightMode} opacity={primaryOpacity} />
       <Birds nightMode={nightMode} opacity={birdsOpacity} />
-      <CampfireInteractionMarker active={nearCampfire} />
+      {EXPLORATION_HOTSPOTS.map((hotspot) => (
+        <HotspotMarker key={hotspot.id} hotspot={hotspot} active={activeHotspotId === hotspot.id} />
+      ))}
 
       {PRIMARY_GROUND_ASSETS.map((asset, i) => (
         <SceneAsset key={`pg${i}`} {...asset} size={asset.size * FARM_ASSET_SCALE_MULTIPLIER} nightMode={nightMode} opacity={primaryOpacity} />
@@ -1028,12 +1227,10 @@ function SceneContent({
         <>
           <PlayerController playerRef={playerRef} enabled={playerControlsEnabled} />
           <FollowCamera playerRef={playerRef} enabled />
-          <InteractionZone
+          <HotspotDetector
             active={playerControlsEnabled}
             playerRef={playerRef}
-            position={[CAMPFIRE_POS.x, GROUND_Y, CAMPFIRE_POS.z]}
-            radius={CAMPFIRE_INTERACTION_RADIUS}
-            onChange={onCampfireProximityChange}
+            onChange={onHotspotChange}
           />
         </>
       )}
@@ -1093,7 +1290,7 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
 
   return (
     <Box sx={{
-      ...glass, borderRadius: 3.5,
+      ...glass, borderRadius: 2.25,
       backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
       p: 2.2, minWidth: 300,
       boxShadow: nightMode ? '0 8px 40px rgba(0,0,0,0.6)' : '0 8px 40px rgba(0,0,0,0.14)',
@@ -1112,8 +1309,31 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
       <Divider sx={{ borderColor: nightMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)', mb: 1.5 }} />
 
       <Typography variant="caption" sx={{ display: 'block', mb: 2.1, color: labelColor, lineHeight: 1.55, fontSize: '0.68rem' }}>
-        Fine-tune the ink pass so the scene feels softer, richer, and easier to read from a distance.
+        Fine-tune the ink pass when needed. The always-on HUD is intentionally lighter now so the world itself does the talking.
       </Typography>
+
+      <Box sx={{ mb: 2, p: 1.2, borderRadius: 1.5, bgcolor: nightMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.035)' }}>
+        <Typography variant="caption" sx={{ display: 'block', mb: 0.7, fontSize: '0.62rem', fontWeight: 800, color: labelColor, textTransform: 'uppercase', letterSpacing: 0.9 }}>
+          Explorer Controls
+        </Typography>
+        <Stack direction="row" spacing={0.6} flexWrap="wrap" useFlexGap>
+          {['WASD / arrows', 'Shift sprint', 'E interact', 'Esc close'].map((label) => (
+            <Chip
+              key={label}
+              size="small"
+              label={label}
+              sx={{
+                height: 22,
+                fontSize: '0.6rem',
+                fontWeight: 800,
+                bgcolor: nightMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
+                color: 'inherit',
+                border: nightMode ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(0,0,0,0.08)',
+              }}
+            />
+          ))}
+        </Stack>
+      </Box>
 
       {([
         {
@@ -1165,7 +1385,7 @@ function AssetBadge({ nightMode, count }: { nightMode: boolean; count: number })
     ? { bgcolor: 'rgba(12,14,30,0.88)', border: '1px solid rgba(100,120,220,0.22)', color: '#c8d0ee' }
     : { bgcolor: 'rgba(255,255,255,0.88)', border: '1px solid rgba(0,0,0,0.12)', color: '#111' }
   return (
-    <Box sx={{ ...glass, borderRadius: 2.5, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', px: 1.4, py: 0.7 }}>
+    <Box sx={{ ...glass, borderRadius: 1.5, backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', px: 1.4, py: 0.7 }}>
       <Stack direction="row" spacing={0.8} alignItems="center">
         <ExploreRoundedIcon sx={{ fontSize: 13, opacity: 0.6 }} />
         <Typography variant="caption" sx={{ fontWeight: 700, fontSize: '0.63rem', letterSpacing: 0.8 }}>
@@ -1186,10 +1406,10 @@ export default function ProjectPage() {
   const [detailPreserve, setDetailPreserve] = useState(0.64)
   const [introActive, setIntroActive]   = useState(INTRO_ENABLED)
   const [introProgress, setIntroProgress] = useState(INTRO_ENABLED ? 0 : 1)
-  const [nearCampfire, setNearCampfire] = useState(false)
-  const [campfirePanelOpen, setCampfirePanelOpen] = useState(false)
+  const [activeHotspotId, setActiveHotspotId] = useState<HotspotId | null>(null)
+  const [selectedHotspotId, setSelectedHotspotId] = useState<HotspotId | null>(null)
   const lastIntroProgressRef = useRef(INTRO_ENABLED ? 0 : 1)
-  const nearCampfireRef = useRef(false)
+  const activeHotspotRef = useRef<HotspotId | null>(null)
   const playerRef = useRef<THREE.Group>(null)
   const onReady = useCallback(() => setLoaded(true), [])
   const onIntroProgress = useCallback((progress: number) => {
@@ -1199,16 +1419,18 @@ export default function ProjectPage() {
       setIntroProgress(progress)
     }
   }, [])
-  const handleCampfireProximityChange = useCallback((inside: boolean) => {
-    setNearCampfire(inside)
+  const handleHotspotChange = useCallback((hotspotId: HotspotId | null) => {
+    setActiveHotspotId(hotspotId)
   }, [])
   const nightMode = false
+  const activeHotspot = activeHotspotId ? HOTSPOT_BY_ID[activeHotspotId] : null
+  const selectedHotspot = selectedHotspotId ? HOTSPOT_BY_ID[selectedHotspotId] : null
 
   const bgStyle = '#f7f7f3'
 
   useEffect(() => {
-    nearCampfireRef.current = nearCampfire
-  }, [nearCampfire])
+    activeHotspotRef.current = activeHotspotId
+  }, [activeHotspotId])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1216,13 +1438,13 @@ export default function ProjectPage() {
 
       const key = event.key.toLowerCase()
       if (key === 'escape') {
-        setCampfirePanelOpen(false)
+        setSelectedHotspotId(null)
         return
       }
 
-      if (key === 'e' && !event.repeat && !introActive && nearCampfireRef.current) {
+      if (key === 'e' && !event.repeat && !introActive && activeHotspotRef.current) {
         event.preventDefault()
-        setCampfirePanelOpen(true)
+        setSelectedHotspotId(activeHotspotRef.current)
       }
     }
 
@@ -1256,41 +1478,55 @@ export default function ProjectPage() {
             }}
             onIntroProgress={onIntroProgress}
             playerRef={playerRef}
-            playerControlsEnabled={!campfirePanelOpen}
-            onCampfireProximityChange={handleCampfireProximityChange}
-            nearCampfire={nearCampfire}
+            playerControlsEnabled={!selectedHotspotId}
+            onHotspotChange={handleHotspotChange}
+            activeHotspotId={activeHotspotId}
           />
         </Suspense>
       </Canvas>
 
       {!loaded && <LoadingOverlay nightMode={nightMode} />}
 
-      {/* ── Top-left: title + asset count ── */}
-      <Stack direction="row" spacing={1.2} alignItems="center" sx={{ position: 'absolute', top: 20, left: 20, zIndex: 12 }}>
-        {(() => {
-          const glass = nightMode
-            ? { bgcolor: 'rgba(12,14,30,0.88)', border: '1px solid rgba(100,120,220,0.22)', color: '#c8d0ee' }
-            : { bgcolor: 'rgba(255,255,255,0.88)', border: '1px solid rgba(0,0,0,0.12)', color: '#111' }
-          return (
-            <Stack direction="row" spacing={1.2} alignItems="center" sx={{ ...glass, borderRadius: 3, backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)', px: 1.6, py: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, textTransform: 'uppercase', fontSize: '0.7rem' }}>
+      {/* ── Top-left: quieter title block ── */}
+      <Box sx={{ position: 'absolute', top: 20, left: 20, zIndex: 12 }}>
+        <Box
+          sx={{
+            px: 1.5,
+            py: 1.05,
+            borderRadius: 2,
+            bgcolor: 'rgba(255,255,255,0.9)',
+            border: '1px solid rgba(0,0,0,0.12)',
+            backdropFilter: 'blur(18px)',
+            WebkitBackdropFilter: 'blur(18px)',
+            boxShadow: '0 8px 26px rgba(0,0,0,0.06)',
+            minWidth: 220,
+          }}
+        >
+          <Stack spacing={0.35}>
+            <Stack direction="row" spacing={0.8} alignItems="center">
+              <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, textTransform: 'uppercase', fontSize: '0.68rem', color: '#111' }}>
                 Noochieverse World
               </Typography>
-              <Chip size="small" label={nightMode ? 'NIGHT' : 'SOFT DAY'} sx={{
-                height: 18, borderRadius: 1.5,
-                bgcolor: nightMode ? '#3040a0' : '#27241f',
-                color: '#fff', fontWeight: 700, fontSize: '0.58rem', letterSpacing: 1,
-              }} />
-              <Chip size="small" label="WASD EXPLORE" sx={{
-                height: 18, borderRadius: 1.5,
-                bgcolor: '#f5b74a',
-                color: '#111', fontWeight: 900, fontSize: '0.54rem', letterSpacing: 1,
+              <Chip size="small" label={nightMode ? 'Night' : 'Soft Day'} sx={{
+                height: 18,
+                borderRadius: 1,
+                bgcolor: '#27241f',
+                color: '#fff',
+                fontWeight: 700,
+                fontSize: '0.56rem',
               }} />
             </Stack>
-          )
-        })()}
-        <AssetBadge nightMode={nightMode} count={SCENE_ASSETS.length} />
-      </Stack>
+            <Typography variant="caption" sx={{ color: 'rgba(0,0,0,0.55)', fontSize: '0.66rem', lineHeight: 1.4 }}>
+              Wider spacing, quieter UI, and the full model set arranged more like a world than a tool panel.
+            </Typography>
+            {activeHotspot && (
+              <Typography variant="caption" sx={{ color: '#111', fontWeight: 800, fontSize: '0.64rem' }}>
+                Nearby: <Box component="span" sx={{ color: activeHotspot.accent }}>{activeHotspot.title}</Box>
+              </Typography>
+            )}
+          </Stack>
+        </Box>
+      </Box>
 
       {/* ── Top-right: controls ── */}
       <Stack direction="row" spacing={1} sx={{ position: 'absolute', top: 20, right: 20, zIndex: 12 }} alignItems="flex-start">
@@ -1306,7 +1542,7 @@ export default function ProjectPage() {
               color: showPanel ? '#fff' : (nightMode ? '#c8d0ee' : '#111'),
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
-              borderRadius: 2.5,
+              borderRadius: 1.5,
               '&:hover': { bgcolor: nightMode ? 'rgba(20,25,55,0.95)' : '#fff' },
             }}
           >
@@ -1324,7 +1560,7 @@ export default function ProjectPage() {
               color: nightMode ? '#c8d0ee' : '#111',
               backdropFilter: 'blur(16px)',
               WebkitBackdropFilter: 'blur(16px)',
-              borderRadius: 2.5,
+              borderRadius: 1.5,
               fontWeight: 700, fontSize: '0.72rem', letterSpacing: 1,
               textTransform: 'uppercase', px: 2, py: 0.85, boxShadow: 'none',
               '&:hover': { bgcolor: nightMode ? 'rgba(20,25,55,0.95)' : '#fff', boxShadow: 'none' },
@@ -1348,51 +1584,7 @@ export default function ProjectPage() {
         </Box>
       )}
 
-      <Box
-        sx={{
-          position: 'absolute',
-          left: 20,
-          bottom: 92,
-          zIndex: 12,
-          maxWidth: 340,
-          px: 1.6,
-          py: 1.35,
-          borderRadius: 3,
-          bgcolor: 'rgba(255,255,255,0.88)',
-          border: '1px solid rgba(0,0,0,0.12)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          boxShadow: '0 10px 35px rgba(0,0,0,0.08)',
-        }}
-      >
-        <Stack spacing={0.9}>
-          <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '0.63rem', color: '#111' }}>
-            Explorer Controls
-          </Typography>
-          <Typography variant="caption" sx={{ color: 'rgba(0,0,0,0.68)', lineHeight: 1.55, fontSize: '0.72rem' }}>
-            Walk your character through the world, sprint with Shift, and interact with places when prompts appear.
-          </Typography>
-          <Stack direction="row" spacing={0.7} flexWrap="wrap" useFlexGap>
-            {['W / S move', 'A / D turn', 'Shift sprint', 'E interact', 'Esc close'].map((label) => (
-              <Chip
-                key={label}
-                size="small"
-                label={label}
-                sx={{
-                  height: 24,
-                  fontSize: '0.64rem',
-                  fontWeight: 800,
-                  bgcolor: 'rgba(0,0,0,0.05)',
-                  color: '#111',
-                  border: '1px solid rgba(0,0,0,0.08)',
-                }}
-              />
-            ))}
-          </Stack>
-        </Stack>
-      </Box>
-
-      {nearCampfire && !campfirePanelOpen && (
+      {activeHotspot && !selectedHotspot && (
         <Box sx={{ position: 'absolute', left: '50%', bottom: 92, transform: 'translateX(-50%)', zIndex: 13, pointerEvents: 'none' }}>
           <Stack
             direction="row"
@@ -1401,7 +1593,7 @@ export default function ProjectPage() {
             sx={{
               px: 1.4,
               py: 1,
-              borderRadius: 999,
+              borderRadius: 1.5,
               bgcolor: 'rgba(17,17,17,0.86)',
               color: '#fff',
               border: '1px solid rgba(255,255,255,0.14)',
@@ -1413,25 +1605,25 @@ export default function ProjectPage() {
               label="E"
               sx={{
                 height: 22,
-                bgcolor: '#f5b74a',
+                bgcolor: activeHotspot.accent,
                 color: '#111',
                 fontWeight: 900,
                 minWidth: 28,
               }}
             />
             <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', fontSize: '0.68rem' }}>
-              Explore the campfire circle
+              {activeHotspot.prompt}
             </Typography>
           </Stack>
         </Box>
       )}
 
-      {campfirePanelOpen && (
+      {selectedHotspot && (
         <Box sx={{ position: 'absolute', left: 20, bottom: 92, zIndex: 14, maxWidth: 360 }}>
           <Box
             sx={{
               p: 2,
-              borderRadius: 3.5,
+              borderRadius: 2.25,
               bgcolor: 'rgba(17,17,17,0.9)',
               color: '#fff',
               border: '1px solid rgba(255,255,255,0.12)',
@@ -1447,22 +1639,18 @@ export default function ProjectPage() {
                     Interaction Zone
                   </Typography>
                   <Typography variant="h6" sx={{ fontSize: '1rem', fontWeight: 900 }}>
-                    Campfire Circle
+                    {selectedHotspot.title}
                   </Typography>
                 </Stack>
-                <Chip size="small" label="Live" sx={{ bgcolor: '#f5b74a', color: '#111', fontWeight: 900 }} />
+                <Chip size="small" label={selectedHotspot.badge} sx={{ bgcolor: selectedHotspot.accent, color: '#111', fontWeight: 900 }} />
               </Stack>
 
               <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.82)', lineHeight: 1.7, fontSize: '0.88rem' }}>
-                This proves the world can behave like an explorable 3D interface instead of a traditional game. Reach a location, trigger a prompt, and open content right inside the scene.
+                {selectedHotspot.description}
               </Typography>
 
               <Stack spacing={0.8}>
-                {[
-                  'Use this pattern for story beats, product reveals, galleries, or hidden portals.',
-                  'Swap the placeholder explorer with an animated GLB character whenever you are ready.',
-                  'Add more zones to buildings and props to turn the world into a navigable experience map.',
-                ].map((item) => (
+                {selectedHotspot.bullets.map((item) => (
                   <Typography key={item} variant="caption" sx={{ color: 'rgba(255,255,255,0.74)', lineHeight: 1.55, fontSize: '0.73rem' }}>
                     • {item}
                   </Typography>
@@ -1472,14 +1660,14 @@ export default function ProjectPage() {
               <Stack direction="row" spacing={1}>
                 <Button
                   variant="contained"
-                  onClick={() => setCampfirePanelOpen(false)}
+                  onClick={() => setSelectedHotspotId(null)}
                   sx={{
-                    bgcolor: '#f5b74a',
+                    bgcolor: selectedHotspot.accent,
                     color: '#111',
                     fontWeight: 900,
                     textTransform: 'uppercase',
                     boxShadow: 'none',
-                    '&:hover': { bgcolor: '#f8c76a', boxShadow: 'none' },
+                    '&:hover': { bgcolor: selectedHotspot.accent, filter: 'brightness(1.06)', boxShadow: 'none' },
                   }}
                 >
                   Keep Exploring
@@ -1503,19 +1691,6 @@ export default function ProjectPage() {
         </Box>
       )}
 
-      {/* ── Bottom hint ── */}
-      <Box sx={{ position: 'absolute', bottom: 22, left: '50%', transform: 'translateX(-50%)', zIndex: 12, pointerEvents: 'none' }}>
-        <Typography variant="caption" sx={{
-          color: nightMode ? 'rgba(180,190,230,0.6)' : 'rgba(0,0,0,0.48)',
-          textTransform: 'uppercase', letterSpacing: 1.2, fontSize: '0.62rem',
-          px: 1.4, py: 0.6, borderRadius: 99,
-          border: nightMode ? '1px solid rgba(100,120,220,0.2)' : '1px solid rgba(0,0,0,0.09)',
-          bgcolor: nightMode ? 'rgba(10,12,26,0.75)' : 'rgba(255,255,255,0.80)',
-          backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
-        }}>
-          {introActive ? 'Entering the donut world · zooming into camp' : 'WASD to move · Shift to sprint · E near the campfire to interact'}
-        </Typography>
-      </Box>
     </Box>
   )
 }

@@ -28,7 +28,7 @@ export function MuiProvider({ children }: MuiProviderProps) {
           },
         },
         shape: {
-          borderRadius: 12,
+          borderRadius: 4,
         },
         typography: {
           fontFamily: 'Geist, Arial, sans-serif',
@@ -61,7 +61,7 @@ export function MuiProvider({ children }: MuiProviderProps) {
                 borderWidth: '1px !important',
                 borderStyle: 'solid',
                 borderColor: '#000000',
-                borderRadius: 8,
+                borderRadius: 4,
               },
             },
           },
@@ -69,6 +69,28 @@ export function MuiProvider({ children }: MuiProviderProps) {
             styleOverrides: {
               root: {
                 border: '1px solid #000000',
+                borderRadius: 4,
+              },
+            },
+          },
+          MuiIconButton: {
+            styleOverrides: {
+              root: {
+                borderRadius: 4,
+              },
+            },
+          },
+          MuiFab: {
+            styleOverrides: {
+              root: {
+                borderRadius: 6,
+              },
+            },
+          },
+          MuiToggleButton: {
+            styleOverrides: {
+              root: {
+                borderRadius: 4,
               },
             },
           },

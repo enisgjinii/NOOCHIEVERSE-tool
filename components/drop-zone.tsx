@@ -136,7 +136,7 @@ export function DropZone() {
               borderColor: 'rgba(255,255,255,0.65)',
               bgcolor: 'rgba(255,255,255,0.08)',
             },
-            borderRadius: 5,
+            borderRadius: 2.5,
             boxShadow: '0 24px 70px rgba(0,0,0,0.4)',
           }}
         >
@@ -153,7 +153,7 @@ export function DropZone() {
                 sx={{
                   width: 68,
                   height: 68,
-                  borderRadius: '50%',
+                  borderRadius: 2,
                   border: '1px solid rgba(255,255,255,0.24)',
                   display: 'grid',
                   placeItems: 'center',
@@ -176,7 +176,7 @@ export function DropZone() {
                   mt: 0.6,
                   px: 1.2,
                   py: 0.6,
-                  borderRadius: 99,
+                  borderRadius: 1.5,
                   border: '1px solid rgba(255,255,255,0.16)',
                   bgcolor: 'rgba(255,255,255,0.06)',
                 }}
@@ -198,7 +198,7 @@ export function DropZone() {
             sx={{
               color: 'rgba(255,255,255,0.72)',
               border: '1px solid rgba(255,255,255,0.22)',
-              borderRadius: 2.5,
+              borderRadius: 1.5,
               fontWeight: 700,
               fontSize: '0.72rem',
               letterSpacing: 1,
@@ -238,7 +238,7 @@ export function ModelInfo() {
       sx={{
         px: 1.4,
         py: 0.9,
-        borderRadius: 2.4,
+        borderRadius: 1.5,
         border: '1px solid rgba(255,255,255,0.1)',
         bgcolor: 'rgba(255,255,255,0.04)',
       }}
@@ -263,7 +263,7 @@ export function ModelInfo() {
         sx={{
           color: 'rgba(255,255,255,0.45)',
           border: '1px solid rgba(255,255,255,0.1)',
-          borderRadius: 1.5,
+          borderRadius: 1,
           '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.08)' },
         }}
       >

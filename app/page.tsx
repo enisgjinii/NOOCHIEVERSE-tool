@@ -78,6 +78,7 @@ export default function Page() {
             zIndex: 20,
             bgcolor: 'rgba(10, 10, 10, 0.82)',
             color: '#ffffff',
+            borderRadius: 1.25,
             border: '1px solid rgba(255,255,255,0.12)',
             backdropFilter: 'blur(16px)',
             '&:hover': { bgcolor: 'rgba(10, 10, 10, 0.95)' },
@@ -99,7 +100,7 @@ export default function Page() {
             zIndex: 12,
             px: 1.5,
             py: 1,
-            borderRadius: 3,
+            borderRadius: 2,
             border: '1px solid rgba(255,255,255,0.12)',
             bgcolor: 'rgba(8,8,8,0.68)',
             backdropFilter: 'blur(18px)',
@@ -114,7 +115,7 @@ export default function Page() {
             label={`${explorationScore}%`}
             sx={{
               height: 20,
-              borderRadius: 1.5,
+              borderRadius: 1,
               border: '1px solid rgba(255,255,255,0.18)',
               bgcolor: 'rgba(255,255,255,0.08)',
               color: '#fff',
@@ -152,13 +153,13 @@ export default function Page() {
               bgcolor: 'rgba(10, 10, 10, 0.78)',
               backdropFilter: 'blur(22px)',
               WebkitBackdropFilter: 'blur(22px)',
-              borderRadius: 4,
+              borderRadius: 2.5,
               border: '1px solid rgba(255, 255, 255, 0.11)',
               color: '#ffffff',
               boxShadow: '0 30px 70px rgba(0,0,0,0.45)',
               '&::-webkit-scrollbar': { width: 5 },
               '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
-              '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.2)', borderRadius: 2 },
+              '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.2)', borderRadius: 1 },
             }}
           >
             <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -177,7 +178,7 @@ export default function Page() {
                 sx={{
                   color: 'rgba(255,255,255,0.5)',
                   border: '1px solid rgba(255,255,255,0.12)',
-                  borderRadius: 2,
+                  borderRadius: 1.25,
                   '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.08)' },
                 }}
               >
@@ -193,7 +194,7 @@ export default function Page() {
               sx={{
                 border: '1px solid rgba(255,255,255,0.1)',
                 bgcolor: 'rgba(255,255,255,0.03)',
-                borderRadius: 3,
+                borderRadius: 2,
                 p: 1.2,
               }}
             >
@@ -255,11 +256,11 @@ export default function Page() {
                     value={explorationScore}
                     sx={{
                       height: 6,
-                      borderRadius: 999,
+                      borderRadius: 2,
                       bgcolor: 'rgba(255,255,255,0.1)',
                       '& .MuiLinearProgress-bar': {
                         bgcolor: '#ffffff',
-                        borderRadius: 999,
+                        borderRadius: 2,
                       },
                     }}
                   />
@@ -278,7 +279,7 @@ export default function Page() {
                 color: '#fff',
                 border: '1px solid rgba(255,255,255,0.15)',
                 boxShadow: 'none',
-                borderRadius: 2.5,
+                borderRadius: 1.5,
                 fontWeight: 800,
                 fontSize: '0.73rem',
                 letterSpacing: 1,
@@ -315,7 +316,7 @@ export default function Page() {
               fontSize: '0.65rem',
               px: 1.2,
               py: 0.5,
-              borderRadius: 99,
+              borderRadius: 1.5,
               border: '1px solid rgba(255,255,255,0.15)',
               bgcolor: 'rgba(8,8,8,0.55)',
               backdropFilter: 'blur(10px)',

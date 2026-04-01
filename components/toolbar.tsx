@@ -111,7 +111,7 @@ export function Toolbar() {
   return (
     <Box
       sx={{
-        borderRadius: 3,
+        borderRadius: 2,
         border: '1px solid rgba(255,255,255,0.1)',
         bgcolor: 'rgba(255,255,255,0.02)',
         p: 1.2,
@@ -142,7 +142,7 @@ export function Toolbar() {
                 border: viewMode === 'noochieverse'
                   ? '1.5px solid rgba(255,255,255,0.45) !important'
                   : '1px solid rgba(255,255,255,0.15) !important',
-                borderRadius: '10px !important',
+                borderRadius: '6px !important',
                 py: 0.9,
                 color: viewMode === 'noochieverse' ? '#ffffff' : 'rgba(255,255,255,0.65)',
                 bgcolor: viewMode === 'noochieverse' ? 'rgba(255,255,255,0.12)' : 'transparent',
@@ -170,7 +170,7 @@ export function Toolbar() {
             '& .MuiToggleButtonGroup-grouped': {
               margin: 0,
               border: '1px solid rgba(255,255,255,0.1) !important',
-              borderRadius: '8px !important',
+              borderRadius: '4px !important',
               fontSize: '0.66rem',
               fontWeight: 700,
               py: 0.7,
@@ -226,7 +226,7 @@ export function Toolbar() {
                   size="small"
                   sx={{
                     border: '1px solid rgba(255,255,255,0.1)',
-                    borderRadius: 2,
+                    borderRadius: 1.25,
                     color: tool.active ? '#ffffff' : 'rgba(255,255,255,0.45)',
                     bgcolor: tool.active ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.03)',
                     display: 'flex',
@@ -331,7 +331,7 @@ export function Toolbar() {
                     gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
                     '& .MuiToggleButtonGroup-grouped': {
                       border: '1px solid rgba(255,255,255,0.1) !important',
-                      borderRadius: '8px !important',
+                      borderRadius: '4px !important',
                       fontSize: '0.65rem',
                       py: 0.5,
                       textTransform: 'none',
