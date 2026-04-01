@@ -29,6 +29,12 @@ const fragmentShader = /* glsl */ `
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
   }
 
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
   /* ── Sobel edge detection ────────────────────── */
 
   float sampleLuma(vec2 uv) {
@@ -91,12 +97,16 @@ const fragmentShader = /* glsl */ `
     float e4 = colorEdge(uv, px * 1.2);
     float rawEdge = max(max(e1, e2 * 0.5), max(e3 * 0.8, e4 * 0.6));
 
-    /* Sharp threshold — clean black lines (raised floor reduces flat-face noise) */
-    float edge = smoothstep(0.04, 0.04 + 0.08 / uLineWeight, rawEdge);
+    /* Darker, bolder ink edge for monochrome storybook style */
+    float edge = smoothstep(0.05, 0.05 + 0.09 / max(uLineWeight, 0.001), rawEdge);
 
     /* ── BASE COLOUR — paper ↔ scene blend ─────── */
     vec3 paper = vec3(0.98);
+    float grain = (hash12(uv * resolution * 0.35) - 0.5) * 0.012;
+    paper = clamp(paper + vec3(grain), 0.0, 1.0);
     vec3 sceneColor = origColor;
+    float mono = luma(sceneColor);
+    sceneColor = mix(vec3(mono), sceneColor, 0.08 * uDetailPreserve);
 
     /* ── OPTIONAL TOON QUANTIZATION ────────────── */
     if (uToonSteps >= 2.0) {
@@ -106,18 +116,25 @@ const fragmentShader = /* glsl */ `
       sceneColor = clamp(sceneColor * ratio, 0.0, 1.0);
     }
 
-    vec3 baseColor = mix(paper, sceneColor, uDetailPreserve);
+    vec3 baseColor = mix(paper, sceneColor, mix(0.25, 0.72, uDetailPreserve));
 
     /* ── SHADOW FILL (fades as detail increases) ── */
     float shadow = 1.0 - lum;
-    float fillStrength = smoothstep(0.7, 0.95, shadow)
+    float fillStrength = smoothstep(0.58, 0.92, shadow)
                        * uFillOpacity
-                       * (1.0 - uDetailPreserve * 0.8);
+                       * (1.0 - uDetailPreserve * 0.45);
 
     /* ── COMPOSITE ────────────────────────────── */
     vec3 result = baseColor;
-    result = mix(result, vec3(0.55), fillStrength);
-    result = mix(result, vec3(0.0), edge);
+    vec3 shadowInk = vec3(0.24);
+    vec3 lineInk = vec3(0.0);
+    result = mix(result, shadowInk, fillStrength);
+    result = mix(result, lineInk, edge);
+
+    vec2 centered = uv - 0.5;
+    float radial = dot(centered, centered);
+    float vignette = smoothstep(0.34, 0.08, radial);
+    result *= mix(0.93, 1.0, vignette);
 
     outputColor = vec4(result, 1.0);
   }

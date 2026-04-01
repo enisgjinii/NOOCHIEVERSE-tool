@@ -1,8 +1,8 @@
 'use client'
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { OrbitControls, useGLTF } from '@react-three/drei'
+import { useGLTF } from '@react-three/drei'
 import { EffectComposer } from '@react-three/postprocessing'
 import { NoochiverseEffect } from '@/lib/effects/noochieverse-effect'
 import * as THREE from 'three'
@@ -30,6 +30,30 @@ const INTRO_FARM_REVEAL_CAMERA = new THREE.Vector3(16.8, 9.1, 22.8)
 const INTRO_FARM_REVEAL_TARGET = new THREE.Vector3(0, GROUND_Y + 0.7, 0)
 const INTRO_END_CAMERA = new THREE.Vector3(14, 8.4, 19)
 const INTRO_END_TARGET = new THREE.Vector3(0, 0.2, 0)
+const INTRO_ENABLED = false
+const FARM_ASSET_SCALE_MULTIPLIER = 1.12
+const PLAYER_START_POSITION: [number, number, number] = [0, GROUND_Y, 10.5]
+const PLAYER_HEIGHT = 1.7
+const PLAYER_WALK_SPEED = 4.2
+const PLAYER_RUN_SPEED = 6.8
+const PLAYER_TURN_SPEED = 2.5
+const FOLLOW_CAMERA_HEIGHT = 2.85
+const FOLLOW_CAMERA_DISTANCE = 5.8
+const CAMPFIRE_INTERACTION_RADIUS = 2.85
+const CAMPFIRE_COLLISION_RADIUS = 1.1
+const WORLD_LIMIT_X = 18
+const WORLD_LIMIT_Z = 13.75
+
+type MovementKey = 'w' | 'a' | 's' | 'd' | 'shift'
+type MovementState = Record<MovementKey, boolean>
+
+const EMPTY_MOVEMENT_STATE: MovementState = {
+  w: false,
+  a: false,
+  s: false,
+  d: false,
+  shift: false,
+}
 
 /* ── Asset definitions ──────────────────────── */
 
@@ -157,9 +181,26 @@ const DETAIL_ASSETS: AssetDef[] = [
 ]
 
 const SCENE_ASSETS: AssetDef[] = [...PRIMARY_SCENE_ASSETS, ...DETAIL_ASSETS]
+const PRIMARY_GROUND_ASSETS = PRIMARY_SCENE_ASSETS.filter((asset) => !asset.kind || asset.kind === 'ground')
+const DETAIL_GROUND_ASSETS = DETAIL_ASSETS.filter((asset) => !asset.kind || asset.kind === 'ground')
+const PRIMARY_CLOUD_ASSETS = PRIMARY_SCENE_ASSETS.filter((asset) => asset.kind === 'cloud')
+const DETAIL_CLOUD_ASSETS = DETAIL_ASSETS.filter((asset) => asset.kind === 'cloud')
 
 /* ── Campfire light positions ───────────────── */
 const CAMPFIRE_POS = new THREE.Vector3(0, GROUND_Y + 0.3, 0)
+
+function isInteractiveTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName
+  return (
+    target.isContentEditable
+    || tag === 'INPUT'
+    || tag === 'TEXTAREA'
+    || tag === 'SELECT'
+    || tag === 'BUTTON'
+    || target.getAttribute('role') === 'slider'
+  )
+}
 
 /* ── Preload unique URLs ────────────────────── */
 if (typeof window !== 'undefined') {
@@ -181,14 +222,22 @@ function makeToonGradient(steps: number[]): THREE.DataTexture {
 }
 
 function setObjectOpacity(object: THREE.Object3D, opacity: number) {
+  const nextOpacity = THREE.MathUtils.clamp(opacity, 0, 1)
   object.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return
+    const previousOpacity = child.userData.__noochieOpacity as number | undefined
+    if (previousOpacity !== undefined && Math.abs(previousOpacity - nextOpacity) < 0.001) return
+    child.userData.__noochieOpacity = nextOpacity
+
     const applyMaterial = (material: THREE.Material) => {
       const next = material as THREE.Material & { opacity: number; transparent: boolean; depthWrite: boolean }
-      next.transparent = opacity < 0.999
-      next.opacity = opacity
-      next.depthWrite = opacity > 0.96
-      next.needsUpdate = true
+      const shouldBeTransparent = nextOpacity < 0.999
+      if (next.transparent !== shouldBeTransparent) {
+        next.transparent = shouldBeTransparent
+        next.needsUpdate = true
+      }
+      if (Math.abs(next.opacity - nextOpacity) >= 0.001) next.opacity = nextOpacity
+      next.depthWrite = nextOpacity > 0.96
     }
 
     if (Array.isArray(child.material)) child.material.forEach(applyMaterial)
@@ -209,7 +258,7 @@ function SceneBackground({ nightMode }: SceneBgProps) {
 }
 
 /* ── SceneAsset ─────────────────────────────── */
-function SceneAsset({
+const SceneAsset = memo(function SceneAsset({
   url, pos, size, rot = 0, nightMode, opacity = 1,
 }: Omit<AssetDef, 'kind'> & { nightMode: boolean; opacity?: number }) {
   const { scene } = useGLTF(url)
@@ -262,10 +311,10 @@ function SceneAsset({
       <primitive object={processed} />
     </group>
   )
-}
+})
 
 /* ── AnimatedCloud ──────────────────────────── */
-function AnimatedCloud({ index, url, pos, size, rot = 0, nightMode, opacity = 1 }: AssetDef & { index: number; nightMode: boolean; opacity?: number }) {
+const AnimatedCloud = memo(function AnimatedCloud({ index, url, pos, size, rot = 0, nightMode, opacity = 1 }: AssetDef & { index: number; nightMode: boolean; opacity?: number }) {
   const groupRef = useRef<THREE.Group>(null)
   const phase = index * 2.09
 
@@ -281,7 +330,7 @@ function AnimatedCloud({ index, url, pos, size, rot = 0, nightMode, opacity = 1 
       <SceneAsset url={url} pos={pos} size={size} rot={rot} nightMode={nightMode} opacity={opacity} />
     </group>
   )
-}
+})
 
 /* ── Campfire glow light ────────────────────── */
 function CampfireGlow({ nightMode }: { nightMode: boolean }) {
@@ -426,7 +475,7 @@ function Moon() {
 function GroundPlane({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: number }) {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, GROUND_Y, 0]} visible={opacity > 0.001}>
-      <planeGeometry args={[100, 100]} />
+      <planeGeometry args={[420, 420]} />
       <meshLambertMaterial color={nightMode ? '#1a1f2e' : '#e6dfcf'} transparent opacity={opacity} />
     </mesh>
   )
@@ -591,6 +640,296 @@ function Stars() {
   )
 }
 
+/* ── Explorer character controls ───────────── */
+function PlayerController({
+  playerRef,
+  enabled,
+}: {
+  playerRef: RefObject<THREE.Group | null>
+  enabled: boolean
+}) {
+  const torsoRef = useRef<THREE.Group>(null)
+  const leftArmRef = useRef<THREE.Group>(null)
+  const rightArmRef = useRef<THREE.Group>(null)
+  const leftLegRef = useRef<THREE.Group>(null)
+  const rightLegRef = useRef<THREE.Group>(null)
+  const pressedRef = useRef<MovementState>({ ...EMPTY_MOVEMENT_STATE })
+  const locomotionRef = useRef(0)
+
+  const forward = useMemo(() => new THREE.Vector3(), [])
+  const nextPosition = useMemo(() => new THREE.Vector3(), [])
+  const obstacleOffset = useMemo(() => new THREE.Vector3(), [])
+
+  useEffect(() => {
+    const resetPressed = () => {
+      pressedRef.current = { ...EMPTY_MOVEMENT_STATE }
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isInteractiveTarget(event.target)) return
+
+      const key = event.key.toLowerCase()
+      if (key === 'shift') {
+        pressedRef.current.shift = true
+        return
+      }
+
+      if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
+        pressedRef.current[key] = true
+        event.preventDefault()
+      }
+    }
+
+    const handleKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if (key === 'shift') {
+        pressedRef.current.shift = false
+        return
+      }
+
+      if (key === 'w' || key === 'a' || key === 's' || key === 'd') {
+        pressedRef.current[key] = false
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', resetPressed)
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+      window.removeEventListener('blur', resetPressed)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!enabled) {
+      pressedRef.current = { ...EMPTY_MOVEMENT_STATE }
+    }
+  }, [enabled])
+
+  useFrame(({ clock }, delta) => {
+    const player = playerRef.current
+    if (!player) return
+
+    const moveAxis = Number(pressedRef.current.w) - Number(pressedRef.current.s)
+    const turnAxis = Number(pressedRef.current.a) - Number(pressedRef.current.d)
+    const isMoving = enabled && moveAxis !== 0
+
+    if (enabled) {
+      player.rotation.y += turnAxis * PLAYER_TURN_SPEED * delta
+
+      if (moveAxis !== 0) {
+        const speed = pressedRef.current.shift ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED
+        forward.set(0, 0, -1).applyQuaternion(player.quaternion).normalize()
+
+        nextPosition.copy(player.position)
+        nextPosition.addScaledVector(forward, moveAxis * speed * delta)
+        nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -WORLD_LIMIT_X, WORLD_LIMIT_X)
+        nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -WORLD_LIMIT_Z, WORLD_LIMIT_Z)
+        nextPosition.y = GROUND_Y
+
+        obstacleOffset.copy(nextPosition).sub(CAMPFIRE_POS)
+        obstacleOffset.y = 0
+        if (obstacleOffset.lengthSq() < CAMPFIRE_COLLISION_RADIUS ** 2) {
+          if (obstacleOffset.lengthSq() === 0) obstacleOffset.set(0, 0, 1)
+          obstacleOffset.setLength(CAMPFIRE_COLLISION_RADIUS)
+          nextPosition.copy(CAMPFIRE_POS).add(obstacleOffset)
+          nextPosition.y = GROUND_Y
+        }
+
+        player.position.copy(nextPosition)
+      }
+    }
+
+    locomotionRef.current = THREE.MathUtils.damp(
+      locomotionRef.current,
+      isMoving ? 1 : 0,
+      7,
+      delta,
+    )
+
+    const walkRate = pressedRef.current.shift ? 11 : 7.5
+    const motionTime = clock.elapsedTime * walkRate
+    const swing = Math.sin(motionTime) * 0.7 * locomotionRef.current
+    const lift = Math.abs(Math.sin(motionTime)) * 0.06 * locomotionRef.current
+    const idleBreath = Math.sin(clock.elapsedTime * 2.3) * 0.015 * (1 - locomotionRef.current)
+
+    if (torsoRef.current) {
+      torsoRef.current.position.y = 1.02 + lift + idleBreath
+      torsoRef.current.rotation.z = -turnAxis * 0.08
+    }
+    if (leftArmRef.current) leftArmRef.current.rotation.x = swing * 0.85
+    if (rightArmRef.current) rightArmRef.current.rotation.x = -swing * 0.85
+    if (leftLegRef.current) leftLegRef.current.rotation.x = -swing
+    if (rightLegRef.current) rightLegRef.current.rotation.x = swing
+  })
+
+  return (
+    <group ref={playerRef} position={PLAYER_START_POSITION}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+        <circleGeometry args={[0.65, 24]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.16} />
+      </mesh>
+
+      <group ref={torsoRef}>
+        <mesh position={[0, 0.98, 0]}>
+          <capsuleGeometry args={[0.33, 0.78, 6, 12]} />
+          <meshToonMaterial color="#ffd8a8" />
+        </mesh>
+
+        <mesh position={[0, 1.8, 0.02]}>
+          <sphereGeometry args={[0.32, 18, 18]} />
+          <meshToonMaterial color="#ffe9c7" />
+        </mesh>
+
+        <mesh position={[0, 1.82, 0.26]}>
+          <boxGeometry args={[0.22, 0.1, 0.04]} />
+          <meshBasicMaterial color="#111111" />
+        </mesh>
+
+        <group ref={leftArmRef} position={[-0.4, 1.18, 0]}>
+          <mesh position={[0, -0.24, 0]}>
+            <capsuleGeometry args={[0.08, 0.42, 4, 8]} />
+            <meshToonMaterial color="#ffc98a" />
+          </mesh>
+        </group>
+
+        <group ref={rightArmRef} position={[0.4, 1.18, 0]}>
+          <mesh position={[0, -0.24, 0]}>
+            <capsuleGeometry args={[0.08, 0.42, 4, 8]} />
+            <meshToonMaterial color="#ffc98a" />
+          </mesh>
+        </group>
+
+        <group ref={leftLegRef} position={[-0.15, 0.42, 0]}>
+          <mesh position={[0, -0.3, 0]}>
+            <capsuleGeometry args={[0.1, 0.52, 4, 8]} />
+            <meshToonMaterial color="#4a4d7a" />
+          </mesh>
+        </group>
+
+        <group ref={rightLegRef} position={[0.15, 0.42, 0]}>
+          <mesh position={[0, -0.3, 0]}>
+            <capsuleGeometry args={[0.1, 0.52, 4, 8]} />
+            <meshToonMaterial color="#4a4d7a" />
+          </mesh>
+        </group>
+
+        <mesh position={[0, 1.2, -0.16]} rotation={[0.25, 0, 0]}>
+          <coneGeometry args={[0.16, 0.28, 12]} />
+          <meshToonMaterial color="#ffb648" />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+function FollowCamera({
+  playerRef,
+  enabled,
+}: {
+  playerRef: RefObject<THREE.Group | null>
+  enabled: boolean
+}) {
+  const { camera } = useThree()
+  const forward = useMemo(() => new THREE.Vector3(), [])
+  const desiredPosition = useMemo(() => new THREE.Vector3(), [])
+  const lookAtPosition = useMemo(() => new THREE.Vector3(), [])
+  const heightOffset = useMemo(() => new THREE.Vector3(0, FOLLOW_CAMERA_HEIGHT, 0), [])
+  const lookAtOffset = useMemo(() => new THREE.Vector3(0, PLAYER_HEIGHT, 0), [])
+
+  useFrame((_, delta) => {
+    if (!enabled) return
+
+    const player = playerRef.current
+    if (!player) return
+
+    forward.set(0, 0, -1).applyQuaternion(player.quaternion).normalize()
+    desiredPosition
+      .copy(player.position)
+      .addScaledVector(forward, -FOLLOW_CAMERA_DISTANCE)
+      .add(heightOffset)
+
+    lookAtPosition.copy(player.position).add(lookAtOffset)
+
+    const smoothing = 1 - Math.exp(-delta * 4.5)
+    camera.position.lerp(desiredPosition, smoothing)
+    camera.lookAt(lookAtPosition)
+  })
+
+  return null
+}
+
+function InteractionZone({
+  active,
+  playerRef,
+  position,
+  radius,
+  onChange,
+}: {
+  active: boolean
+  playerRef: RefObject<THREE.Group | null>
+  position: [number, number, number]
+  radius: number
+  onChange: (inside: boolean) => void
+}) {
+  const insideRef = useRef(false)
+  const zoneCenter = useMemo(() => new THREE.Vector3(...position), [position])
+
+  useFrame(() => {
+    if (!active) {
+      if (insideRef.current) {
+        insideRef.current = false
+        onChange(false)
+      }
+      return
+    }
+
+    const player = playerRef.current
+    if (!player) return
+
+    const isInside = player.position.distanceTo(zoneCenter) <= radius
+    if (isInside !== insideRef.current) {
+      insideRef.current = isInside
+      onChange(isInside)
+    }
+  })
+
+  return null
+}
+
+function CampfireInteractionMarker({ active }: { active: boolean }) {
+  const ringRef = useRef<THREE.Mesh>(null)
+  const orbRef = useRef<THREE.Mesh>(null)
+
+  useFrame(({ clock }) => {
+    const pulse = 1 + Math.sin(clock.elapsedTime * 3) * 0.09
+    if (ringRef.current) {
+      ringRef.current.rotation.z += 0.012
+      ringRef.current.scale.setScalar(active ? pulse * 1.06 : pulse)
+    }
+
+    if (orbRef.current) {
+      orbRef.current.position.y = 0.52 + Math.sin(clock.elapsedTime * 2.2) * 0.08
+    }
+  })
+
+  return (
+    <group position={[CAMPFIRE_POS.x, GROUND_Y + 1.55, CAMPFIRE_POS.z]}>
+      <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[1.18, 0.04, 12, 48]} />
+        <meshBasicMaterial color={active ? '#fff3bf' : '#f6d56a'} transparent opacity={active ? 0.95 : 0.55} />
+      </mesh>
+      <mesh ref={orbRef} position={[0, 0.52, 0]}>
+        <sphereGeometry args={[0.12, 12, 12]} />
+        <meshBasicMaterial color="#fff4ca" transparent opacity={0.92} />
+      </mesh>
+    </group>
+  )
+}
+
 /* ── SceneReady ─────────────────────────────── */
 function SceneReady({ onReady }: { onReady: () => void }) {
   const called = useRef(false)
@@ -611,6 +950,10 @@ interface SceneContentProps {
   introActive: boolean
   onIntroComplete: () => void
   onIntroProgress: (progress: number) => void
+  playerRef: RefObject<THREE.Group | null>
+  playerControlsEnabled: boolean
+  onCampfireProximityChange: (inside: boolean) => void
+  nearCampfire: boolean
 }
 
 function SceneContent({
@@ -623,16 +966,16 @@ function SceneContent({
   introActive,
   onIntroComplete,
   onIntroProgress,
+  playerRef,
+  playerControlsEnabled,
+  onCampfireProximityChange,
+  nearCampfire,
 }: SceneContentProps) {
-  const primaryGroundAssets = PRIMARY_SCENE_ASSETS.filter((a) => !a.kind || a.kind === 'ground')
-  const detailGroundAssets = DETAIL_ASSETS.filter((a) => !a.kind || a.kind === 'ground')
-  const primaryCloudAssets = PRIMARY_SCENE_ASSETS.filter((a) => a.kind === 'cloud')
-  const detailCloudAssets = DETAIL_ASSETS.filter((a) => a.kind === 'cloud')
-  const groundOpacity = fadeInRange(introProgress, 0.9, 0.965)
-  const primaryOpacity = fadeInRange(introProgress, 0.935, 0.985)
-  const detailOpacity = fadeInRange(introProgress, 0.965, 1)
-  const skyOpacity = fadeInRange(introProgress, 0.925, 0.98)
-  const birdsOpacity = fadeInRange(introProgress, 0.985, 1)
+  const groundOpacity = introActive ? fadeInRange(introProgress, 0.9, 0.965) : 1
+  const primaryOpacity = introActive ? fadeInRange(introProgress, 0.935, 0.985) : 1
+  const detailOpacity = introActive ? fadeInRange(introProgress, 0.965, 1) : 1
+  const skyOpacity = introActive ? fadeInRange(introProgress, 0.925, 0.98) : 1
+  const birdsOpacity = introActive ? fadeInRange(introProgress, 0.985, 1) : 1
 
   return (
     <>
@@ -647,10 +990,10 @@ function SceneContent({
         </>
       ) : (
         <>
-          <ambientLight intensity={0.9} color="#f6efdc" />
-          <directionalLight position={[7, 10, 6]} intensity={1.2} color="#fff5dd" castShadow={false} />
-          <directionalLight position={[-6, 5, -3]} intensity={0.38} color="#dae5ef" />
-          <hemisphereLight args={['#f7f0df', '#d5ccb7', 0.92]} />
+          <ambientLight intensity={0.78} color="#f6efdc" />
+          <directionalLight position={[7, 11, 6]} intensity={1.08} color="#fff5dd" castShadow={false} />
+          <directionalLight position={[-6, 6, -3]} intensity={0.3} color="#dce6ef" />
+          <hemisphereLight args={['#f7f0df', '#d5ccb7', 0.82]} />
         </>
       )}
 
@@ -659,26 +1002,41 @@ function SceneContent({
       {nightMode && <Moon />}
       {nightMode && <Stars />}
 
-      <IntroDonutWorld progress={introProgress} nightMode={nightMode} />
+      {introActive && <IntroDonutWorld progress={introProgress} nightMode={nightMode} />}
       <GroundPlane nightMode={nightMode} opacity={groundOpacity} />
       <Particles nightMode={nightMode} opacity={primaryOpacity} />
       <Birds nightMode={nightMode} opacity={birdsOpacity} />
+      <CampfireInteractionMarker active={nearCampfire} />
 
-      {primaryGroundAssets.map((asset, i) => (
-        <SceneAsset key={`pg${i}`} {...asset} nightMode={nightMode} opacity={primaryOpacity} />
+      {PRIMARY_GROUND_ASSETS.map((asset, i) => (
+        <SceneAsset key={`pg${i}`} {...asset} size={asset.size * FARM_ASSET_SCALE_MULTIPLIER} nightMode={nightMode} opacity={primaryOpacity} />
       ))}
 
-      {detailGroundAssets.map((asset, i) => (
-        <SceneAsset key={`dg${i}`} {...asset} nightMode={nightMode} opacity={detailOpacity} />
+      {DETAIL_GROUND_ASSETS.map((asset, i) => (
+        <SceneAsset key={`dg${i}`} {...asset} size={asset.size * FARM_ASSET_SCALE_MULTIPLIER} nightMode={nightMode} opacity={detailOpacity} />
       ))}
 
-      {primaryCloudAssets.map((asset, i) => (
+      {PRIMARY_CLOUD_ASSETS.map((asset, i) => (
         <AnimatedCloud key={`pc${i}`} index={i} url={asset.url} pos={asset.pos} size={asset.size} rot={asset.rot} nightMode={nightMode} opacity={skyOpacity} />
       ))}
 
-      {detailCloudAssets.map((asset, i) => (
-        <AnimatedCloud key={`dc${i}`} index={i + primaryCloudAssets.length} url={asset.url} pos={asset.pos} size={asset.size} rot={asset.rot} nightMode={nightMode} opacity={detailOpacity} />
+      {DETAIL_CLOUD_ASSETS.map((asset, i) => (
+        <AnimatedCloud key={`dc${i}`} index={i + PRIMARY_CLOUD_ASSETS.length} url={asset.url} pos={asset.pos} size={asset.size} rot={asset.rot} nightMode={nightMode} opacity={detailOpacity} />
       ))}
+
+      {!introActive && (
+        <>
+          <PlayerController playerRef={playerRef} enabled={playerControlsEnabled} />
+          <FollowCamera playerRef={playerRef} enabled />
+          <InteractionZone
+            active={playerControlsEnabled}
+            playerRef={playerRef}
+            position={[CAMPFIRE_POS.x, GROUND_Y, CAMPFIRE_POS.z]}
+            radius={CAMPFIRE_INTERACTION_RADIUS}
+            onChange={onCampfireProximityChange}
+          />
+        </>
+      )}
 
       <EffectComposer>
         <NoochiverseEffect
@@ -761,12 +1119,12 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
         {
           label: 'Line Weight',
           description: 'Controls how bold and graphic the outer ink contour feels.',
-          value: lineWeight, set: setLineWeight, min: 0.5, max: 4, step: 0.1,
+          value: lineWeight, set: setLineWeight, min: 0.6, max: 5, step: 0.05,
         },
         {
           label: 'Fill Opacity',
           description: 'Lets more of the base color show through so forms feel less stark.',
-          value: fillOpacity, set: setFillOpacity, min: 0, max: 0.8, step: 0.02,
+          value: fillOpacity, set: setFillOpacity, min: 0, max: 0.6, step: 0.01,
         },
         {
           label: 'Detail',
@@ -823,22 +1181,64 @@ function AssetBadge({ nightMode, count }: { nightMode: boolean; count: number })
 export default function ProjectPage() {
   const [loaded, setLoaded]             = useState(false)
   const [showPanel, setShowPanel]       = useState(false)
-  const [lineWeight, setLineWeight]     = useState(1.35)
-  const [fillOpacity, setFillOpacity]   = useState(0.34)
-  const [detailPreserve, setDetailPreserve] = useState(0.72)
-  const [introActive, setIntroActive]   = useState(true)
-  const [introProgress, setIntroProgress] = useState(0)
+  const [lineWeight, setLineWeight]     = useState(2.45)
+  const [fillOpacity, setFillOpacity]   = useState(0.38)
+  const [detailPreserve, setDetailPreserve] = useState(0.64)
+  const [introActive, setIntroActive]   = useState(INTRO_ENABLED)
+  const [introProgress, setIntroProgress] = useState(INTRO_ENABLED ? 0 : 1)
+  const [nearCampfire, setNearCampfire] = useState(false)
+  const [campfirePanelOpen, setCampfirePanelOpen] = useState(false)
+  const lastIntroProgressRef = useRef(INTRO_ENABLED ? 0 : 1)
+  const nearCampfireRef = useRef(false)
+  const playerRef = useRef<THREE.Group>(null)
   const onReady = useCallback(() => setLoaded(true), [])
+  const onIntroProgress = useCallback((progress: number) => {
+    if (!INTRO_ENABLED) return
+    if (progress >= 1 || progress - lastIntroProgressRef.current >= 0.015) {
+      lastIntroProgressRef.current = progress
+      setIntroProgress(progress)
+    }
+  }, [])
+  const handleCampfireProximityChange = useCallback((inside: boolean) => {
+    setNearCampfire(inside)
+  }, [])
   const nightMode = false
 
-  const bgStyle = '#f4eee1'
+  const bgStyle = '#f7f7f3'
+
+  useEffect(() => {
+    nearCampfireRef.current = nearCampfire
+  }, [nearCampfire])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isInteractiveTarget(event.target)) return
+
+      const key = event.key.toLowerCase()
+      if (key === 'escape') {
+        setCampfirePanelOpen(false)
+        return
+      }
+
+      if (key === 'e' && !event.repeat && !introActive && nearCampfireRef.current) {
+        event.preventDefault()
+        setCampfirePanelOpen(true)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [introActive])
 
   return (
     <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden', bgcolor: bgStyle }}>
 
       <Canvas
-        camera={{ position: [14, 8.4, 19], fov: 42 }}
-        gl={{ antialias: true, toneMapping: THREE.NoToneMapping, toneMappingExposure: 1 }}
+        dpr={[1, 1.5]}
+        camera={{ position: [10.8, 7.2, 14.8], fov: 40 }}
+        gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
         style={{ background: bgStyle }}
       >
         <Suspense fallback={null}>
@@ -854,18 +1254,12 @@ export default function ProjectPage() {
               setIntroActive(false)
               setIntroProgress(1)
             }}
-            onIntroProgress={setIntroProgress}
+            onIntroProgress={onIntroProgress}
+            playerRef={playerRef}
+            playerControlsEnabled={!campfirePanelOpen}
+            onCampfireProximityChange={handleCampfireProximityChange}
+            nearCampfire={nearCampfire}
           />
-          {!introActive && (
-            <OrbitControls
-              target={[0, 0.2, 0]}
-              minDistance={7}
-              maxDistance={46}
-              maxPolarAngle={Math.PI / 2 - 0.03}
-              enableDamping
-              dampingFactor={0.07}
-            />
-          )}
         </Suspense>
       </Canvas>
 
@@ -886,6 +1280,11 @@ export default function ProjectPage() {
                 height: 18, borderRadius: 1.5,
                 bgcolor: nightMode ? '#3040a0' : '#27241f',
                 color: '#fff', fontWeight: 700, fontSize: '0.58rem', letterSpacing: 1,
+              }} />
+              <Chip size="small" label="WASD EXPLORE" sx={{
+                height: 18, borderRadius: 1.5,
+                bgcolor: '#f5b74a',
+                color: '#111', fontWeight: 900, fontSize: '0.54rem', letterSpacing: 1,
               }} />
             </Stack>
           )
@@ -949,6 +1348,161 @@ export default function ProjectPage() {
         </Box>
       )}
 
+      <Box
+        sx={{
+          position: 'absolute',
+          left: 20,
+          bottom: 92,
+          zIndex: 12,
+          maxWidth: 340,
+          px: 1.6,
+          py: 1.35,
+          borderRadius: 3,
+          bgcolor: 'rgba(255,255,255,0.88)',
+          border: '1px solid rgba(0,0,0,0.12)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          boxShadow: '0 10px 35px rgba(0,0,0,0.08)',
+        }}
+      >
+        <Stack spacing={0.9}>
+          <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '0.63rem', color: '#111' }}>
+            Explorer Controls
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'rgba(0,0,0,0.68)', lineHeight: 1.55, fontSize: '0.72rem' }}>
+            Walk your character through the world, sprint with Shift, and interact with places when prompts appear.
+          </Typography>
+          <Stack direction="row" spacing={0.7} flexWrap="wrap" useFlexGap>
+            {['W / S move', 'A / D turn', 'Shift sprint', 'E interact', 'Esc close'].map((label) => (
+              <Chip
+                key={label}
+                size="small"
+                label={label}
+                sx={{
+                  height: 24,
+                  fontSize: '0.64rem',
+                  fontWeight: 800,
+                  bgcolor: 'rgba(0,0,0,0.05)',
+                  color: '#111',
+                  border: '1px solid rgba(0,0,0,0.08)',
+                }}
+              />
+            ))}
+          </Stack>
+        </Stack>
+      </Box>
+
+      {nearCampfire && !campfirePanelOpen && (
+        <Box sx={{ position: 'absolute', left: '50%', bottom: 92, transform: 'translateX(-50%)', zIndex: 13, pointerEvents: 'none' }}>
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            sx={{
+              px: 1.4,
+              py: 1,
+              borderRadius: 999,
+              bgcolor: 'rgba(17,17,17,0.86)',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.14)',
+              backdropFilter: 'blur(14px)',
+            }}
+          >
+            <Chip
+              size="small"
+              label="E"
+              sx={{
+                height: 22,
+                bgcolor: '#f5b74a',
+                color: '#111',
+                fontWeight: 900,
+                minWidth: 28,
+              }}
+            />
+            <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', fontSize: '0.68rem' }}>
+              Explore the campfire circle
+            </Typography>
+          </Stack>
+        </Box>
+      )}
+
+      {campfirePanelOpen && (
+        <Box sx={{ position: 'absolute', left: 20, bottom: 92, zIndex: 14, maxWidth: 360 }}>
+          <Box
+            sx={{
+              p: 2,
+              borderRadius: 3.5,
+              bgcolor: 'rgba(17,17,17,0.9)',
+              color: '#fff',
+              border: '1px solid rgba(255,255,255,0.12)',
+              backdropFilter: 'blur(18px)',
+              WebkitBackdropFilter: 'blur(18px)',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.28)',
+            }}
+          >
+            <Stack spacing={1.2}>
+              <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                <Stack spacing={0.35}>
+                  <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.55)', fontWeight: 900, letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '0.6rem' }}>
+                    Interaction Zone
+                  </Typography>
+                  <Typography variant="h6" sx={{ fontSize: '1rem', fontWeight: 900 }}>
+                    Campfire Circle
+                  </Typography>
+                </Stack>
+                <Chip size="small" label="Live" sx={{ bgcolor: '#f5b74a', color: '#111', fontWeight: 900 }} />
+              </Stack>
+
+              <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.82)', lineHeight: 1.7, fontSize: '0.88rem' }}>
+                This proves the world can behave like an explorable 3D interface instead of a traditional game. Reach a location, trigger a prompt, and open content right inside the scene.
+              </Typography>
+
+              <Stack spacing={0.8}>
+                {[
+                  'Use this pattern for story beats, product reveals, galleries, or hidden portals.',
+                  'Swap the placeholder explorer with an animated GLB character whenever you are ready.',
+                  'Add more zones to buildings and props to turn the world into a navigable experience map.',
+                ].map((item) => (
+                  <Typography key={item} variant="caption" sx={{ color: 'rgba(255,255,255,0.74)', lineHeight: 1.55, fontSize: '0.73rem' }}>
+                    • {item}
+                  </Typography>
+                ))}
+              </Stack>
+
+              <Stack direction="row" spacing={1}>
+                <Button
+                  variant="contained"
+                  onClick={() => setCampfirePanelOpen(false)}
+                  sx={{
+                    bgcolor: '#f5b74a',
+                    color: '#111',
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    boxShadow: 'none',
+                    '&:hover': { bgcolor: '#f8c76a', boxShadow: 'none' },
+                  }}
+                >
+                  Keep Exploring
+                </Button>
+                <Link href="/" style={{ textDecoration: 'none' }}>
+                  <Button
+                    variant="outlined"
+                    sx={{
+                      color: '#fff',
+                      borderColor: 'rgba(255,255,255,0.18)',
+                      fontWeight: 800,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Back to Studio
+                  </Button>
+                </Link>
+              </Stack>
+            </Stack>
+          </Box>
+        </Box>
+      )}
+
       {/* ── Bottom hint ── */}
       <Box sx={{ position: 'absolute', bottom: 22, left: '50%', transform: 'translateX(-50%)', zIndex: 12, pointerEvents: 'none' }}>
         <Typography variant="caption" sx={{
@@ -959,7 +1513,7 @@ export default function ProjectPage() {
           bgcolor: nightMode ? 'rgba(10,12,26,0.75)' : 'rgba(255,255,255,0.80)',
           backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
         }}>
-          {introActive ? 'Entering the donut world · zooming into camp' : 'Drag to orbit · Scroll to zoom · Soft daylight ink scene'}
+          {introActive ? 'Entering the donut world · zooming into camp' : 'WASD to move · Shift to sprint · E near the campfire to interact'}
         </Typography>
       </Box>
     </Box>
