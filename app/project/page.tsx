@@ -20,6 +20,7 @@ import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
 
 const BASE = '/POSSIBLE%203D%20ASSETS%20NOOCHIEVERSE'
 const DONUT_WORLD_URL = `${BASE}/Donut%20World%203D%20Model.glb`
+const PLAYER_MODEL_URL = `${BASE}/Smiley%20Cartoon%20Character%203D%20Model.glb`
 const GROUND_Y = -1.2
 const INTRO_DURATION = 12.4
 const INTRO_WORLD_OVERVIEW_CAMERA = new THREE.Vector3(-18, 12.5, 34)
@@ -33,21 +34,28 @@ const INTRO_END_TARGET = new THREE.Vector3(0, 0.2, 0)
 const INTRO_ENABLED = false
 const FARM_ASSET_SCALE_MULTIPLIER = 1.12
 const PLAYER_START_POSITION: [number, number, number] = [0, GROUND_Y, 10.5]
-const PLAYER_MODEL_SCALE = 0.58
+const PLAYER_MODEL_HEIGHT = 1.86
 const PLAYER_HEIGHT = 1.02
 const PLAYER_RADIUS = 0.62
 const PLAYER_WALK_SPEED = 4.6
 const PLAYER_RUN_SPEED = 7.25
 const PLAYER_TURN_SPEED = 2.5
-const FOLLOW_CAMERA_HEIGHT = 3.15
-const FOLLOW_CAMERA_DISTANCE = 7.2
-const WORLD_LIMIT_X = 18
-const WORLD_LIMIT_Z = 13.75
-const DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [0, GROUND_Y + 6.1, -28]
+const FOLLOW_CAMERA_HEIGHT = 4.2
+const FOLLOW_CAMERA_DISTANCE = 8.8
+const FOLLOW_CAMERA_SIDE_OFFSET = 1.15
+const FOLLOW_CAMERA_LOOK_HEIGHT = 1.45
+const WORLD_LIMIT_X = 94
+const WORLD_LIMIT_Z = 34
+const SECOND_DISTRICT_OFFSET: [number, number, number] = [34, 0, -1.5]
+const THIRD_DISTRICT_OFFSET: [number, number, number] = [68, 0, 2.4]
+const UPPER_GROVE_OFFSET: [number, number, number] = [18, 0, 18.5]
+const DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [18, GROUND_Y + 6.1, -33]
+const SECOND_DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [54, GROUND_Y + 5.6, -36]
+const THIRD_DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [82, GROUND_Y + 5.2, -30]
 
 type MovementKey = 'w' | 'a' | 's' | 'd' | 'arrowup' | 'arrowleft' | 'arrowdown' | 'arrowright' | 'shift'
 type MovementState = Record<MovementKey, boolean>
-type HotspotId = 'campfire' | 'cabin' | 'tree-house' | 'bar'
+type HotspotId = 'campfire' | 'cabin' | 'tree-house' | 'bar' | 'commons' | 'garage' | 'orchard' | 'lookout' | 'bazaar' | 'meadow' | 'watchtower' | 'grove'
 
 const EMPTY_MOVEMENT_STATE: MovementState = {
   w: false,
@@ -89,6 +97,26 @@ interface HotspotDef {
   position: [number, number, number]
   radius: number
   bullets: string[]
+}
+
+function offsetTuple(position: [number, number, number], offset: [number, number, number]): [number, number, number] {
+  return [position[0] + offset[0], position[1] + offset[1], position[2] + offset[2]]
+}
+
+function offsetAsset(asset: AssetDef, offset: [number, number, number], options?: { rotationOffset?: number; sizeMultiplier?: number }): AssetDef {
+  return {
+    ...asset,
+    pos: offsetTuple(asset.pos, offset),
+    size: asset.size * (options?.sizeMultiplier ?? 1),
+    rot: (asset.rot ?? 0) + (options?.rotationOffset ?? 0),
+  }
+}
+
+function offsetCollider(collider: WorldCollider, offset: [number, number, number], radiusMultiplier = 1): WorldCollider {
+  return {
+    position: offsetTuple(collider.position, offset),
+    radius: collider.radius * radiusMultiplier,
+  }
 }
 
 /* Every GLB from the public folder is placed somewhere */
@@ -164,12 +192,12 @@ const PRIMARY_SCENE_ASSETS: AssetDef[] = [
   { url: `${BASE}/Turnip.glb`,                         pos: [-8.7, GROUND_Y,  11.4], size: 0.58, rot:  1.0 },
 
   // ── Clouds ───────────────────────────────────
-  { url: `${BASE}/Cloud.glb`,              pos: [  0.0, 6.7, -3.0 ], size: 3.1, kind: 'cloud' },
-  { url: `${BASE}/Cloud.glb`,              pos: [  7.2, 7.8,  3.8 ], size: 2.3, kind: 'cloud', rot: 0.5 },
-  { url: `${BASE}/Cloud.glb`,              pos: [ -7.4, 6.3,  2.2 ], size: 2.7, kind: 'cloud', rot: -0.3 },
-  { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: [  4.0, 8.2, -6.8 ], size: 3.8, kind: 'cloud' },
-  { url: `${BASE}/Cumulus%20Clouds%205.glb`, pos: [ -10.8, 7.3,  4.2 ], size: 4.3, kind: 'cloud', rot: 0.4 },
-  { url: `${BASE}/Cumulus%20Clouds6.glb`,   pos: [  11.6, 8.8, -4.2 ], size: 3.4, kind: 'cloud', rot: -0.6 },
+  { url: `${BASE}/Cloud.glb`,              pos: [  0.0, 5.9,  1.8 ], size: 3.9, kind: 'cloud' },
+  { url: `${BASE}/Cloud.glb`,              pos: [  6.6, 6.8, -2.4 ], size: 2.9, kind: 'cloud', rot: 0.35 },
+  { url: `${BASE}/Cloud.glb`,              pos: [ -6.2, 6.2, -1.0 ], size: 3.1, kind: 'cloud', rot: -0.25 },
+  { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: [  3.2, 7.6, -8.8 ], size: 4.7, kind: 'cloud' },
+  { url: `${BASE}/Cumulus%20Clouds%205.glb`, pos: [ -9.4, 7.0, -4.4 ], size: 4.9, kind: 'cloud', rot: 0.35 },
+  { url: `${BASE}/Cumulus%20Clouds6.glb`,   pos: [  10.4, 7.5, -6.4 ], size: 4.2, kind: 'cloud', rot: -0.45 },
 ]
 
 const DETAIL_ASSETS: AssetDef[] = [
@@ -199,8 +227,8 @@ const DETAIL_ASSETS: AssetDef[] = [
   { url: `${BASE}/Bushes.glb`,               pos: [ 11.3, GROUND_Y,  0.9], size: 0.94, rot: -0.6 },
   { url: `${BASE}/Carrot.glb`,               pos: [-10.3, GROUND_Y,  9.1], size: 0.34, rot: 0.6 },
   { url: `${BASE}/Turnip.glb`,               pos: [-7.8, GROUND_Y,  11.0], size: 0.36, rot: 0.2 },
-  { url: `${BASE}/Cloud.glb`,                pos: [ 13.8, 7.4,  3.2], size: 1.8, kind: 'cloud', rot: 0.2 },
-  { url: `${BASE}/Cloud.glb`,                pos: [-13.8, 7.0, -1.8], size: 1.9, kind: 'cloud', rot: -0.4 },
+  { url: `${BASE}/Cloud.glb`,                pos: [ 12.8, 6.8,  0.8], size: 2.4, kind: 'cloud', rot: 0.2 },
+  { url: `${BASE}/Cloud.glb`,                pos: [-12.4, 6.5, -3.2], size: 2.3, kind: 'cloud', rot: -0.4 },
   { url: `${BASE}/Grass.glb`,                pos: [ 8.2, GROUND_Y, -7.2], size: 0.52, rot: 1.4 },
   { url: `${BASE}/Grass2.glb`,               pos: [-9.8, GROUND_Y, -6.8], size: 0.66, rot: -0.2 },
   { url: `${BASE}/Flowers.glb`,              pos: [ 10.2, GROUND_Y, -6.5], size: 0.29, rot: 0.3 },
@@ -209,15 +237,103 @@ const DETAIL_ASSETS: AssetDef[] = [
   { url: `${BASE}/Clover.glb`,               pos: [-6.3, GROUND_Y,  8.0], size: 0.24, rot: 0.6 },
 ]
 
-const SCENE_ASSETS: AssetDef[] = [...PRIMARY_SCENE_ASSETS, ...DETAIL_ASSETS]
-const PRIMARY_GROUND_ASSETS = PRIMARY_SCENE_ASSETS.filter((asset) => !asset.kind || asset.kind === 'ground')
-const DETAIL_GROUND_ASSETS = DETAIL_ASSETS.filter((asset) => !asset.kind || asset.kind === 'ground')
-const PRIMARY_CLOUD_ASSETS = PRIMARY_SCENE_ASSETS.filter((asset) => asset.kind === 'cloud')
-const DETAIL_CLOUD_ASSETS = DETAIL_ASSETS.filter((asset) => asset.kind === 'cloud')
+const SECONDARY_PRIMARY_ASSETS = PRIMARY_SCENE_ASSETS.map((asset) => (
+  offsetAsset(asset, SECOND_DISTRICT_OFFSET, {
+    rotationOffset: asset.kind === 'cloud' ? 0.12 : 0.18,
+    sizeMultiplier: asset.kind === 'cloud' ? 1.06 : 1.04,
+  })
+))
+
+const SECONDARY_DETAIL_ASSETS = DETAIL_ASSETS.map((asset) => (
+  offsetAsset(asset, SECOND_DISTRICT_OFFSET, {
+    rotationOffset: asset.kind === 'cloud' ? -0.08 : 0.22,
+    sizeMultiplier: asset.kind === 'cloud' ? 1.08 : 1.03,
+  })
+))
+
+const TERTIARY_PRIMARY_ASSETS = PRIMARY_SCENE_ASSETS.map((asset) => (
+  offsetAsset(asset, THIRD_DISTRICT_OFFSET, {
+    rotationOffset: asset.kind === 'cloud' ? 0.3 : -0.24,
+    sizeMultiplier: asset.kind === 'cloud' ? 1.16 : 1.06,
+  })
+))
+
+const TERTIARY_DETAIL_ASSETS = DETAIL_ASSETS.map((asset) => (
+  offsetAsset(asset, THIRD_DISTRICT_OFFSET, {
+    rotationOffset: asset.kind === 'cloud' ? 0.1 : -0.18,
+    sizeMultiplier: asset.kind === 'cloud' ? 1.1 : 1.05,
+  })
+))
+
+const CONNECTOR_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Trees.glb`,           pos: [18.8, GROUND_Y, 10.2], size: 4.8, rot: 0.45 },
+  { url: `${BASE}/Trees.glb`,           pos: [17.5, GROUND_Y, -9.4], size: 4.4, rot: -0.4 },
+  { url: `${BASE}/Bushes.glb`,          pos: [15.4, GROUND_Y, 4.7], size: 1.15, rot: 0.3 },
+  { url: `${BASE}/Bushes.glb`,          pos: [22.6, GROUND_Y, 1.8], size: 1.08, rot: -0.6 },
+  { url: `${BASE}/Flower%20Bushes.glb`, pos: [20.2, GROUND_Y, -2.6], size: 0.98, rot: 0.9 },
+  { url: `${BASE}/Rocks.glb`,           pos: [19.4, GROUND_Y, 2.6], size: 0.72, rot: 1.2 },
+  { url: `${BASE}/Rocks.glb`,           pos: [23.4, GROUND_Y, -4.4], size: 0.86, rot: 0.35 },
+  { url: `${BASE}/Flowers.glb`,         pos: [21.1, GROUND_Y, 4.8], size: 0.44, rot: 0.65 },
+  { url: `${BASE}/Flowers.glb`,         pos: [24.2, GROUND_Y, -0.7], size: 0.38, rot: 1.35 },
+  { url: `${BASE}/Grass.glb`,           pos: [16.4, GROUND_Y, -1.4], size: 0.58, rot: 0.4 },
+  { url: `${BASE}/Grass2.glb`,          pos: [24.8, GROUND_Y, 3.9], size: 0.72, rot: -0.25 },
+  { url: `${BASE}/Cloud.glb`,           pos: [19.5, 6.8, -2.4], size: 2.7, kind: 'cloud', rot: 0.2 },
+  { url: `${BASE}/Cloud.glb`,           pos: [23.8, 7.2, 1.9], size: 2.2, kind: 'cloud', rot: -0.35 },
+]
+
+const EAST_CONNECTOR_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Trees.glb`,             pos: [48.2, GROUND_Y, 11.8], size: 4.9, rot: -0.25 },
+  { url: `${BASE}/Trees.glb`,             pos: [50.5, GROUND_Y, -10.6], size: 4.7, rot: 0.38 },
+  { url: `${BASE}/Bushes.glb`,            pos: [43.8, GROUND_Y, 3.8], size: 1.16, rot: 0.4 },
+  { url: `${BASE}/Flower%20Bushes.glb`,   pos: [46.1, GROUND_Y, -3.7], size: 1.02, rot: -0.6 },
+  { url: `${BASE}/Grass2.glb`,            pos: [52.4, GROUND_Y, 4.2], size: 0.78, rot: 0.25 },
+  { url: `${BASE}/Rocks.glb`,             pos: [45.7, GROUND_Y, 5.6], size: 0.82, rot: 0.75 },
+  { url: `${BASE}/Rocks.glb`,             pos: [51.8, GROUND_Y, -5.8], size: 0.94, rot: -0.3 },
+  { url: `${BASE}/Flowers.glb`,           pos: [49.9, GROUND_Y, 2.6], size: 0.46, rot: 1.1 },
+  { url: `${BASE}/Cloud.glb`,             pos: [47.8, 7.1, -1.6], size: 2.8, kind: 'cloud', rot: 0.15 },
+  { url: `${BASE}/Cloud.glb`,             pos: [52.7, 6.6, 3.5], size: 2.4, kind: 'cloud', rot: -0.2 },
+]
+
+const UPPER_GROVE_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Tree%20House.glb`,      pos: offsetTuple([10.6, GROUND_Y, -5.4], UPPER_GROVE_OFFSET), size: 4.7, rot: 0.42 },
+  { url: `${BASE}/Cabin.glb`,             pos: offsetTuple([-10.9, GROUND_Y, -4.7], UPPER_GROVE_OFFSET), size: 3.9, rot: -0.22 },
+  { url: `${BASE}/Tent%20(1).glb`,        pos: offsetTuple([2.8, GROUND_Y, -2.2], UPPER_GROVE_OFFSET), size: 1.7, rot: 0.55 },
+  { url: `${BASE}/Campfire.glb`,          pos: offsetTuple([0, GROUND_Y, 0], UPPER_GROVE_OFFSET), size: 0.84 },
+  { url: `${BASE}/Pine%20Trees.glb`,      pos: offsetTuple([-11.2, GROUND_Y, -8.8], UPPER_GROVE_OFFSET), size: 6.4, rot: 0.25 },
+  { url: `${BASE}/Birch%20Trees.glb`,     pos: offsetTuple([11.8, GROUND_Y, 8.4], UPPER_GROVE_OFFSET), size: 4.9, rot: -0.55 },
+  { url: `${BASE}/Palm%20Trees.glb`,      pos: offsetTuple([15.1, GROUND_Y, -7.3], UPPER_GROVE_OFFSET), size: 4.9, rot: 0.45 },
+  { url: `${BASE}/Maple%20Trees.glb`,     pos: offsetTuple([-9.3, GROUND_Y, 2.9], UPPER_GROVE_OFFSET), size: 4.1, rot: -0.35 },
+  { url: `${BASE}/Bushes.glb`,            pos: offsetTuple([-4.2, GROUND_Y, -0.2], UPPER_GROVE_OFFSET), size: 1.35, rot: 0.8 },
+  { url: `${BASE}/Flower%20Bushes.glb`,   pos: offsetTuple([5.8, GROUND_Y, -3.8], UPPER_GROVE_OFFSET), size: 0.96, rot: -0.4 },
+  { url: `${BASE}/Flowers.glb`,           pos: offsetTuple([3.0, GROUND_Y, 4.5], UPPER_GROVE_OFFSET), size: 0.54, rot: 0.5 },
+  { url: `${BASE}/Flowers.glb`,           pos: offsetTuple([-2.8, GROUND_Y, 4.0], UPPER_GROVE_OFFSET), size: 0.5, rot: 1.4 },
+  { url: `${BASE}/Grass.glb`,             pos: offsetTuple([2.2, GROUND_Y, 5.8], UPPER_GROVE_OFFSET), size: 0.7, rot: 0.25 },
+  { url: `${BASE}/Grass2.glb`,            pos: offsetTuple([-3.6, GROUND_Y, 5.9], UPPER_GROVE_OFFSET), size: 0.82, rot: -0.35 },
+  { url: `${BASE}/Carrot.glb`,            pos: offsetTuple([-8.8, GROUND_Y, 9.8], UPPER_GROVE_OFFSET), size: 0.52, rot: 0.4 },
+  { url: `${BASE}/Turnip.glb`,            pos: offsetTuple([-7.7, GROUND_Y, 10.8], UPPER_GROVE_OFFSET), size: 0.5, rot: -0.25 },
+  { url: `${BASE}/Cloud.glb`,             pos: offsetTuple([0.2, 6.8, -1.8], UPPER_GROVE_OFFSET), size: 3.0, kind: 'cloud', rot: 0.2 },
+  { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: offsetTuple([8.1, 7.8, -6.6], UPPER_GROVE_OFFSET), size: 4.1, kind: 'cloud', rot: -0.12 },
+]
+
+const SCENE_ASSETS: AssetDef[] = [
+  ...PRIMARY_SCENE_ASSETS,
+  ...DETAIL_ASSETS,
+  ...SECONDARY_PRIMARY_ASSETS,
+  ...SECONDARY_DETAIL_ASSETS,
+  ...CONNECTOR_ASSETS,
+  ...TERTIARY_PRIMARY_ASSETS,
+  ...TERTIARY_DETAIL_ASSETS,
+  ...EAST_CONNECTOR_ASSETS,
+  ...UPPER_GROVE_ASSETS,
+]
+const PRIMARY_GROUND_ASSETS = [...PRIMARY_SCENE_ASSETS, ...SECONDARY_PRIMARY_ASSETS, ...TERTIARY_PRIMARY_ASSETS, ...CONNECTOR_ASSETS, ...EAST_CONNECTOR_ASSETS, ...UPPER_GROVE_ASSETS].filter((asset) => !asset.kind || asset.kind === 'ground')
+const DETAIL_GROUND_ASSETS = [...DETAIL_ASSETS, ...SECONDARY_DETAIL_ASSETS, ...TERTIARY_DETAIL_ASSETS].filter((asset) => !asset.kind || asset.kind === 'ground')
+const PRIMARY_CLOUD_ASSETS = [...PRIMARY_SCENE_ASSETS, ...SECONDARY_PRIMARY_ASSETS, ...TERTIARY_PRIMARY_ASSETS].filter((asset) => asset.kind === 'cloud')
+const DETAIL_CLOUD_ASSETS = [...DETAIL_ASSETS, ...SECONDARY_DETAIL_ASSETS, ...TERTIARY_DETAIL_ASSETS, ...CONNECTOR_ASSETS, ...EAST_CONNECTOR_ASSETS, ...UPPER_GROVE_ASSETS].filter((asset) => asset.kind === 'cloud')
 
 /* ── Campfire light positions ───────────────── */
 const CAMPFIRE_POS = new THREE.Vector3(0, GROUND_Y + 0.3, 0)
-const WORLD_COLLIDERS: WorldCollider[] = [
+const BASE_WORLD_COLLIDERS: WorldCollider[] = [
   { position: [-10.9, GROUND_Y, -4.7], radius: 1.95 },
   { position: [10.6, GROUND_Y, -5.4], radius: 2.2 },
   { position: [3.4, GROUND_Y, -4.2], radius: 1.05 },
@@ -241,6 +357,33 @@ const WORLD_COLLIDERS: WorldCollider[] = [
   { position: [14.6, GROUND_Y, -8.8], radius: 1.75 },
   { position: [-15.0, GROUND_Y, 7.5], radius: 1.58 },
   { position: [13.8, GROUND_Y, -11.1], radius: 1.6 },
+]
+
+const CONNECTOR_COLLIDERS: WorldCollider[] = [
+  { position: [18.8, GROUND_Y, 10.2], radius: 1.8 },
+  { position: [17.5, GROUND_Y, -9.4], radius: 1.72 },
+]
+
+const EAST_CONNECTOR_COLLIDERS: WorldCollider[] = [
+  { position: [48.2, GROUND_Y, 11.8], radius: 1.86 },
+  { position: [50.5, GROUND_Y, -10.6], radius: 1.8 },
+]
+
+const UPPER_GROVE_COLLIDERS: WorldCollider[] = [
+  { position: offsetTuple([10.6, GROUND_Y, -5.4], UPPER_GROVE_OFFSET), radius: 2.08 },
+  { position: offsetTuple([-10.9, GROUND_Y, -4.7], UPPER_GROVE_OFFSET), radius: 1.82 },
+  { position: offsetTuple([0, GROUND_Y, 0], UPPER_GROVE_OFFSET), radius: 1.02 },
+  { position: offsetTuple([-11.2, GROUND_Y, -8.8], UPPER_GROVE_OFFSET), radius: 1.95 },
+  { position: offsetTuple([11.8, GROUND_Y, 8.4], UPPER_GROVE_OFFSET), radius: 1.78 },
+]
+
+const WORLD_COLLIDERS: WorldCollider[] = [
+  ...BASE_WORLD_COLLIDERS,
+  ...BASE_WORLD_COLLIDERS.map((collider) => offsetCollider(collider, SECOND_DISTRICT_OFFSET, 1.02)),
+  ...BASE_WORLD_COLLIDERS.map((collider) => offsetCollider(collider, THIRD_DISTRICT_OFFSET, 1.05)),
+  ...CONNECTOR_COLLIDERS,
+  ...EAST_CONNECTOR_COLLIDERS,
+  ...UPPER_GROVE_COLLIDERS,
 ]
 
 const EXPLORATION_HOTSPOTS: HotspotDef[] = [
@@ -304,6 +447,126 @@ const EXPLORATION_HOTSPOTS: HotspotDef[] = [
       'Keeping interaction tied to place makes the whole world feel more intentional.',
     ],
   },
+  {
+    id: 'commons',
+    title: 'Camp Commons',
+    badge: 'Second Hub',
+    description: 'The duplicated district now has its own central plaza, so exploring farther feels rewarding instead of just empty space.',
+    prompt: 'Walk into the camp commons',
+    accent: '#f3c65c',
+    position: offsetTuple([0, GROUND_Y, 0], SECOND_DISTRICT_OFFSET),
+    radius: 3.05,
+    bullets: [
+      'Great for a second chapter, seasonal area, or event landing zone.',
+      'Lets the larger map feel like a real extension rather than a copy-paste void.',
+      'You can later turn this into a portal, quest plaza, or marketplace hub.',
+    ],
+  },
+  {
+    id: 'garage',
+    title: 'Garage Yard',
+    badge: 'Vehicle Corner',
+    description: 'A heavier utility zone around the trucks and bar side of the duplicate district, perfect for tools, missions, or inventory ideas later.',
+    prompt: 'Check the garage yard',
+    accent: '#8fb7ff',
+    position: offsetTuple([-13.4, GROUND_Y, 3.4], SECOND_DISTRICT_OFFSET),
+    radius: 3.15,
+    bullets: [
+      'Works nicely for upgrades, transport, or loadout-style UI.',
+      'Adds a stronger reason to travel into the second district.',
+      'The area already feels grounded because it is anchored by the larger assets.',
+    ],
+  },
+  {
+    id: 'orchard',
+    title: 'Orchard Patch',
+    badge: 'Garden Loop',
+    description: 'The expanded side now includes a calmer garden-like region that can hold collectible moments, growth systems, or just a softer contrast to the camps.',
+    prompt: 'Explore the orchard patch',
+    accent: '#90e2a8',
+    position: offsetTuple([-8.7, GROUND_Y, 10.8], SECOND_DISTRICT_OFFSET),
+    radius: 2.8,
+    bullets: [
+      'Ideal for farming, crafting, collection, or peaceful story beats.',
+      'Gives the larger world a different tone instead of only repeating buildings.',
+      'Small props read better here because the area is less visually crowded.',
+    ],
+  },
+  {
+    id: 'lookout',
+    title: 'Lookout Deck',
+    badge: 'Upper District',
+    description: 'A second tree-house destination helps the duplicated map feel like a full neighboring zone with its own hero landmark.',
+    prompt: 'Head to the lookout deck',
+    accent: '#e6a4ff',
+    position: offsetTuple([10.6, GROUND_Y, -5.4], SECOND_DISTRICT_OFFSET),
+    radius: 3.25,
+    bullets: [
+      'Perfect for featured drops, curated scenes, or panorama reveals.',
+      'Can become a fast-travel point once the world gets even bigger.',
+      'Makes the whole second district read clearly from a distance.',
+    ],
+  },
+  {
+    id: 'bazaar',
+    title: 'Bazaar Strip',
+    badge: 'Third District',
+    description: 'The far east side becomes a busier strip with repeated structures and props so the world keeps unfolding instead of ending after district two.',
+    prompt: 'Enter the bazaar strip',
+    accent: '#ffb97f',
+    position: offsetTuple([-13.4, GROUND_Y, 3.4], THIRD_DISTRICT_OFFSET),
+    radius: 3.25,
+    bullets: [
+      'Good home for shops, creator booths, or mini experiences later.',
+      'Adds a true third chapter to the map rather than just more filler space.',
+      'The extra clouds and connectors help this district read from much farther away.',
+    ],
+  },
+  {
+    id: 'meadow',
+    title: 'Sun Meadow',
+    badge: 'Open Field',
+    description: 'A softer open area in the third district gives the map breathing room and makes the new size feel intentional instead of cramped.',
+    prompt: 'Cross the sun meadow',
+    accent: '#ffe37f',
+    position: offsetTuple([0, GROUND_Y, 0], THIRD_DISTRICT_OFFSET),
+    radius: 3.2,
+    bullets: [
+      'Useful for events, art installations, or ambient story moments.',
+      'Balances the heavier building zones with lighter walkable space.',
+      'Makes long-distance travel across the map feel nicer and more varied.',
+    ],
+  },
+  {
+    id: 'watchtower',
+    title: 'Watchtower Ridge',
+    badge: 'Far Lookout',
+    description: 'A hero landmark in the farthest district gives the player a strong endpoint to chase and a clear visual anchor on the horizon.',
+    prompt: 'Reach the watchtower ridge',
+    accent: '#c8a6ff',
+    position: offsetTuple([10.6, GROUND_Y, -5.4], THIRD_DISTRICT_OFFSET),
+    radius: 3.35,
+    bullets: [
+      'Could become a vista point, fast-travel node, or special reveal location.',
+      'Helps the expanded map feel epic rather than endlessly flat.',
+      'The extra distant donut landmark nearby makes this area pop visually.',
+    ],
+  },
+  {
+    id: 'grove',
+    title: 'Upper Grove',
+    badge: 'Forest Camp',
+    description: 'The northern grove is a separate side-route with its own camp and foliage-heavy mood, giving the world height and branching exploration.',
+    prompt: 'Take the upper grove path',
+    accent: '#8fdcb7',
+    position: offsetTuple([0, GROUND_Y, 0], UPPER_GROVE_OFFSET),
+    radius: 3.1,
+    bullets: [
+      'Adds a side-biome feeling without needing brand-new art assets.',
+      'Great for hidden stories, collectible trails, or quieter moments.',
+      'Makes the map feel less linear because there is now a northern branch too.',
+    ],
+  },
 ]
 
 const HOTSPOT_BY_ID = Object.fromEntries(EXPLORATION_HOTSPOTS.map((hotspot) => [hotspot.id, hotspot])) as Record<HotspotId, HotspotDef>
@@ -325,6 +588,7 @@ function isInteractiveTarget(target: EventTarget | null) {
 if (typeof window !== 'undefined') {
   const seen = new Set<string>()
   useGLTF.preload(DONUT_WORLD_URL)
+  useGLTF.preload(PLAYER_MODEL_URL)
   SCENE_ASSETS.forEach(({ url }) => {
     if (!seen.has(url)) { useGLTF.preload(url); seen.add(url) }
   })
@@ -369,8 +633,8 @@ interface SceneBgProps { nightMode: boolean }
 function SceneBackground({ nightMode }: SceneBgProps) {
   const { scene } = useThree()
   useEffect(() => {
-    scene.background = new THREE.Color(nightMode ? '#101522' : '#f4eee1')
-    scene.fog = new THREE.FogExp2(nightMode ? '#101522' : '#ece3d2', nightMode ? 0.014 : 0.011)
+    scene.background = new THREE.Color(nightMode ? '#101522' : '#f6f2e8')
+    scene.fog = new THREE.FogExp2(nightMode ? '#101522' : '#efe6d6', nightMode ? 0.014 : 0.0065)
     return () => { scene.background = null; scene.fog = null }
   }, [scene, nightMode])
   return null
@@ -378,12 +642,14 @@ function SceneBackground({ nightMode }: SceneBgProps) {
 
 /* ── SceneAsset ─────────────────────────────── */
 const SceneAsset = memo(function SceneAsset({
-  url, pos, size, rot = 0, nightMode, opacity = 1,
-}: Omit<AssetDef, 'kind'> & { nightMode: boolean; opacity?: number }) {
+  url, pos, size, rot = 0, kind, nightMode, opacity = 1,
+}: AssetDef & { nightMode: boolean; opacity?: number }) {
   const { scene } = useGLTF(url)
 
   const toonGradient = useMemo(() => makeToonGradient([142, 176, 208, 236, 250]), [])
   const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
+  const cloudDayGradient = useMemo(() => makeToonGradient([215, 228, 240, 252]), [])
+  const cloudNightGradient = useMemo(() => makeToonGradient([116, 148, 184, 224]), [])
 
   const processed = useMemo(() => {
     const clone = scene.clone(true)
@@ -396,11 +662,16 @@ const SceneAsset = memo(function SceneAsset({
       const origMat = Array.isArray(child.material) ? child.material[0] : child.material
       const origColor = (origMat as THREE.MeshStandardMaterial)?.color?.clone() ?? new THREE.Color('#ffffff')
       const origMap = (origMat as THREE.MeshStandardMaterial)?.map ?? null
-      const grad = nightMode ? nightGradient : toonGradient
+      const isCloud = kind === 'cloud'
+      const grad = isCloud
+        ? (nightMode ? cloudNightGradient : cloudDayGradient)
+        : (nightMode ? nightGradient : toonGradient)
       child.material = new THREE.MeshToonMaterial({
-        color: origColor,
-        map: origMap,
+        color: isCloud ? (nightMode ? '#d7e0ff' : '#ddd3c3') : origColor,
+        map: isCloud ? null : origMap,
         gradientMap: grad,
+        emissive: isCloud ? (nightMode ? '#6f85b5' : '#faf5e9') : '#000000',
+        emissiveIntensity: isCloud ? (nightMode ? 0.18 : 0.08) : 0,
         transparent: true,
         opacity: 1,
       })
@@ -409,7 +680,7 @@ const SceneAsset = memo(function SceneAsset({
     const box0 = new THREE.Box3().setFromObject(clone)
     const dim = box0.getSize(new THREE.Vector3())
     const maxDim = Math.max(dim.x, dim.y, dim.z)
-    if (maxDim > 0) clone.scale.setScalar(size / maxDim)
+    if (maxDim > 0) clone.scale.setScalar((kind === 'cloud' ? size * 1.14 : size) / maxDim)
 
     const box1 = new THREE.Box3().setFromObject(clone)
     if (!box1.isEmpty()) {
@@ -419,7 +690,7 @@ const SceneAsset = memo(function SceneAsset({
       clone.position.y = -box1.min.y
     }
     return clone
-  }, [scene, toonGradient, nightGradient, size, nightMode])
+  }, [scene, toonGradient, nightGradient, cloudDayGradient, cloudNightGradient, size, kind, nightMode])
 
   useEffect(() => {
     setObjectOpacity(processed, opacity)
@@ -446,7 +717,7 @@ const AnimatedCloud = memo(function AnimatedCloud({ index, url, pos, size, rot =
 
   return (
     <group ref={groupRef} visible={opacity > 0.001}>
-      <SceneAsset url={url} pos={pos} size={size} rot={rot} nightMode={nightMode} opacity={opacity} />
+      <SceneAsset url={url} pos={pos} size={size} rot={rot} kind="cloud" nightMode={nightMode} opacity={opacity} />
     </group>
   )
 })
@@ -474,7 +745,7 @@ function CampfireGlow({ nightMode }: { nightMode: boolean }) {
 }
 
 /* ── Floating particles (fireflies / dust) ─── */
-const PARTICLE_COUNT = 60
+const PARTICLE_COUNT = 110
 function Particles({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: number }) {
   const meshRef = useRef<THREE.Points>(null)
 
@@ -482,10 +753,10 @@ function Particles({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: n
     const pos = new Float32Array(PARTICLE_COUNT * 3)
     const ph  = new Float32Array(PARTICLE_COUNT)
     for (let i = 0; i < PARTICLE_COUNT; i++) {
-      const r = 5 + Math.random() * 6
+      const r = 6 + Math.random() * 46
       const angle = Math.random() * Math.PI * 2
       pos[i * 3 + 0] = Math.cos(angle) * r
-      pos[i * 3 + 1] = GROUND_Y + 0.3 + Math.random() * 3.5
+      pos[i * 3 + 1] = GROUND_Y + 0.3 + Math.random() * 4.2
       pos[i * 3 + 2] = Math.sin(angle) * r
       ph[i] = Math.random() * Math.PI * 2
     }
@@ -527,8 +798,8 @@ function Birds({ nightMode, opacity = 1 }: { nightMode: boolean; opacity?: numbe
 
   const birdMeshes = useMemo(() => {
     const items: { offset: number; height: number; radius: number; speed: number }[] = []
-    for (let i = 0; i < 5; i++) {
-      items.push({ offset: (i / 5) * Math.PI * 2, height: 5.5 + i * 0.5, radius: 8 + i, speed: 0.12 + i * 0.018 })
+    for (let i = 0; i < 9; i++) {
+      items.push({ offset: (i / 9) * Math.PI * 2, height: 5.2 + i * 0.38, radius: 8 + i * 3.8, speed: 0.1 + i * 0.013 })
     }
     return items
   }, [])
@@ -703,7 +974,17 @@ function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode:
   )
 }
 
-function DistantDonutWorld({ nightMode }: { nightMode: boolean }) {
+function DistantDonutWorld({
+  nightMode,
+  position,
+  scale = 8.2,
+  rotationY = 0.16,
+}: {
+  nightMode: boolean
+  position: [number, number, number]
+  scale?: number
+  rotationY?: number
+}) {
   const { scene } = useGLTF(DONUT_WORLD_URL)
   const toonGradient = useMemo(() => makeToonGradient([148, 180, 210, 236, 250]), [])
   const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
@@ -731,7 +1012,7 @@ function DistantDonutWorld({ nightMode }: { nightMode: boolean }) {
     const box = new THREE.Box3().setFromObject(clone)
     const size = box.getSize(new THREE.Vector3())
     const maxDim = Math.max(size.x, size.y, size.z)
-    if (maxDim > 0) clone.scale.setScalar(8.2 / maxDim)
+    if (maxDim > 0) clone.scale.setScalar(scale / maxDim)
 
     const centeredBox = new THREE.Box3().setFromObject(clone)
     if (!centeredBox.isEmpty()) {
@@ -742,10 +1023,10 @@ function DistantDonutWorld({ nightMode }: { nightMode: boolean }) {
     }
 
     return clone
-  }, [scene, nightMode, toonGradient, nightGradient])
+  }, [scene, nightMode, toonGradient, nightGradient, scale])
 
   return (
-    <group position={DONUT_WORLD_LANDMARK_POSITION} rotation={[0, 0.16, 0]}>
+    <group position={position} rotation={[0, rotationY, 0]}>
       <primitive object={processed} />
     </group>
   )
@@ -839,6 +1120,50 @@ function Stars() {
 }
 
 /* ── Explorer character controls ───────────── */
+function ExplorerAvatar() {
+  const { scene } = useGLTF(PLAYER_MODEL_URL)
+  const toonGradient = useMemo(() => makeToonGradient([146, 178, 208, 236, 250]), [])
+
+  const processed = useMemo(() => {
+    const clone = scene.clone(true)
+    clone.position.set(0, 0, 0)
+    clone.rotation.set(0, 0, 0)
+    clone.scale.set(1, 1, 1)
+
+    clone.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return
+      const sourceMaterial = Array.isArray(child.material) ? child.material[0] : child.material
+      const sourceColor = (sourceMaterial as THREE.MeshStandardMaterial)?.color?.clone() ?? new THREE.Color('#ffffff')
+      const sourceMap = (sourceMaterial as THREE.MeshStandardMaterial)?.map ?? null
+
+      child.material = new THREE.MeshToonMaterial({
+        color: sourceColor,
+        map: sourceMap,
+        gradientMap: toonGradient,
+        transparent: true,
+        opacity: 1,
+      })
+    })
+
+    const bounds = new THREE.Box3().setFromObject(clone)
+    const size = bounds.getSize(new THREE.Vector3())
+    if (size.y > 0) clone.scale.setScalar(PLAYER_MODEL_HEIGHT / size.y)
+
+    const alignedBounds = new THREE.Box3().setFromObject(clone)
+    if (!alignedBounds.isEmpty()) {
+      const center = alignedBounds.getCenter(new THREE.Vector3())
+      clone.position.x = -center.x
+      clone.position.z = -center.z
+      clone.position.y = -alignedBounds.min.y
+    }
+
+    clone.rotation.y = Math.PI
+    return clone
+  }, [scene, toonGradient])
+
+  return <primitive object={processed} />
+}
+
 function PlayerController({
   playerRef,
   enabled,
@@ -846,11 +1171,7 @@ function PlayerController({
   playerRef: RefObject<THREE.Group | null>
   enabled: boolean
 }) {
-  const torsoRef = useRef<THREE.Group>(null)
-  const leftArmRef = useRef<THREE.Group>(null)
-  const rightArmRef = useRef<THREE.Group>(null)
-  const leftLegRef = useRef<THREE.Group>(null)
-  const rightLegRef = useRef<THREE.Group>(null)
+  const avatarRootRef = useRef<THREE.Group>(null)
   const pressedRef = useRef<MovementState>({ ...EMPTY_MOVEMENT_STATE })
   const locomotionRef = useRef(0)
 
@@ -939,75 +1260,27 @@ function PlayerController({
 
     const walkRate = pressedRef.current.shift ? 11 : 7.5
     const motionTime = clock.elapsedTime * walkRate
-    const swing = Math.sin(motionTime) * 0.7 * locomotionRef.current
-    const lift = Math.abs(Math.sin(motionTime)) * 0.06 * locomotionRef.current
+    const sway = Math.sin(motionTime) * 0.08 * locomotionRef.current
+    const lift = Math.abs(Math.sin(motionTime)) * 0.08 * locomotionRef.current
     const idleBreath = Math.sin(clock.elapsedTime * 2.3) * 0.015 * (1 - locomotionRef.current)
 
-    if (torsoRef.current) {
-      torsoRef.current.position.y = 1.02 + lift + idleBreath
-      torsoRef.current.rotation.z = -turnAxis * 0.08
+    if (avatarRootRef.current) {
+      avatarRootRef.current.position.y = lift + idleBreath
+      avatarRootRef.current.rotation.z = -turnAxis * 0.05
+      avatarRootRef.current.rotation.x = -Math.abs(sway) * 0.22
+      avatarRootRef.current.rotation.y = sway * 0.3
     }
-    if (leftArmRef.current) leftArmRef.current.rotation.x = swing * 0.85
-    if (rightArmRef.current) rightArmRef.current.rotation.x = -swing * 0.85
-    if (leftLegRef.current) leftLegRef.current.rotation.x = -swing
-    if (rightLegRef.current) rightLegRef.current.rotation.x = swing
   })
 
   return (
-    <group ref={playerRef} position={PLAYER_START_POSITION} scale={PLAYER_MODEL_SCALE}>
+    <group ref={playerRef} position={PLAYER_START_POSITION}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-        <circleGeometry args={[0.52, 24]} />
+        <circleGeometry args={[0.58, 24]} />
         <meshBasicMaterial color="#000000" transparent opacity={0.16} />
       </mesh>
 
-      <group ref={torsoRef}>
-        <mesh position={[0, 0.98, 0]}>
-          <capsuleGeometry args={[0.33, 0.78, 6, 12]} />
-          <meshToonMaterial color="#ffd8a8" />
-        </mesh>
-
-        <mesh position={[0, 1.8, 0.02]}>
-          <sphereGeometry args={[0.32, 18, 18]} />
-          <meshToonMaterial color="#ffe9c7" />
-        </mesh>
-
-        <mesh position={[0, 1.82, 0.26]}>
-          <boxGeometry args={[0.22, 0.1, 0.04]} />
-          <meshBasicMaterial color="#111111" />
-        </mesh>
-
-        <group ref={leftArmRef} position={[-0.4, 1.18, 0]}>
-          <mesh position={[0, -0.24, 0]}>
-            <capsuleGeometry args={[0.08, 0.42, 4, 8]} />
-            <meshToonMaterial color="#ffc98a" />
-          </mesh>
-        </group>
-
-        <group ref={rightArmRef} position={[0.4, 1.18, 0]}>
-          <mesh position={[0, -0.24, 0]}>
-            <capsuleGeometry args={[0.08, 0.42, 4, 8]} />
-            <meshToonMaterial color="#ffc98a" />
-          </mesh>
-        </group>
-
-        <group ref={leftLegRef} position={[-0.15, 0.42, 0]}>
-          <mesh position={[0, -0.3, 0]}>
-            <capsuleGeometry args={[0.1, 0.52, 4, 8]} />
-            <meshToonMaterial color="#4a4d7a" />
-          </mesh>
-        </group>
-
-        <group ref={rightLegRef} position={[0.15, 0.42, 0]}>
-          <mesh position={[0, -0.3, 0]}>
-            <capsuleGeometry args={[0.1, 0.52, 4, 8]} />
-            <meshToonMaterial color="#4a4d7a" />
-          </mesh>
-        </group>
-
-        <mesh position={[0, 1.2, -0.16]} rotation={[0.25, 0, 0]}>
-          <coneGeometry args={[0.16, 0.28, 12]} />
-          <meshToonMaterial color="#ffb648" />
-        </mesh>
+      <group ref={avatarRootRef}>
+        <ExplorerAvatar />
       </group>
     </group>
   )
@@ -1022,10 +1295,12 @@ function FollowCamera({
 }) {
   const { camera } = useThree()
   const forward = useMemo(() => new THREE.Vector3(), [])
+  const side = useMemo(() => new THREE.Vector3(), [])
   const desiredPosition = useMemo(() => new THREE.Vector3(), [])
   const lookAtPosition = useMemo(() => new THREE.Vector3(), [])
   const heightOffset = useMemo(() => new THREE.Vector3(0, FOLLOW_CAMERA_HEIGHT, 0), [])
-  const lookAtOffset = useMemo(() => new THREE.Vector3(0, PLAYER_HEIGHT, 0), [])
+  const sideOffset = useMemo(() => new THREE.Vector3(FOLLOW_CAMERA_SIDE_OFFSET, 0, 0), [])
+  const lookAtOffset = useMemo(() => new THREE.Vector3(0, FOLLOW_CAMERA_LOOK_HEIGHT, 0), [])
 
   useFrame((_, delta) => {
     if (!enabled) return
@@ -1034,9 +1309,11 @@ function FollowCamera({
     if (!player) return
 
     forward.set(0, 0, -1).applyQuaternion(player.quaternion).normalize()
+    side.copy(sideOffset).applyQuaternion(player.quaternion)
     desiredPosition
       .copy(player.position)
       .addScaledVector(forward, -FOLLOW_CAMERA_DISTANCE)
+      .add(side)
       .add(heightOffset)
 
     lookAtPosition.copy(player.position).add(lookAtOffset)
@@ -1199,7 +1476,13 @@ function SceneContent({
       {nightMode && <Stars />}
 
       {introActive && <IntroDonutWorld progress={introProgress} nightMode={nightMode} />}
-      {!introActive && <DistantDonutWorld nightMode={nightMode} />}
+      {!introActive && (
+        <>
+          <DistantDonutWorld nightMode={nightMode} position={DONUT_WORLD_LANDMARK_POSITION} scale={8.2} rotationY={0.16} />
+          <DistantDonutWorld nightMode={nightMode} position={SECOND_DONUT_WORLD_LANDMARK_POSITION} scale={7.1} rotationY={-0.22} />
+          <DistantDonutWorld nightMode={nightMode} position={THIRD_DONUT_WORLD_LANDMARK_POSITION} scale={6.6} rotationY={0.28} />
+        </>
+      )}
       <GroundPlane nightMode={nightMode} opacity={groundOpacity} />
       <Particles nightMode={nightMode} opacity={primaryOpacity} />
       <Birds nightMode={nightMode} opacity={birdsOpacity} />
@@ -1459,7 +1742,7 @@ export default function ProjectPage() {
 
       <Canvas
         dpr={[1, 1.5]}
-        camera={{ position: [10.8, 7.2, 14.8], fov: 40 }}
+        camera={{ position: [10.8, 7.2, 14.8], fov: 46 }}
         gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.04 }}
         style={{ background: bgStyle }}
       >
@@ -1517,7 +1800,7 @@ export default function ProjectPage() {
               }} />
             </Stack>
             <Typography variant="caption" sx={{ color: 'rgba(0,0,0,0.55)', fontSize: '0.66rem', lineHeight: 1.4 }}>
-              Wider spacing, quieter UI, and the full model set arranged more like a world than a tool panel.
+              Three main districts, a northern grove branch, fuller skies, and many more places to wander.
             </Typography>
             {activeHotspot && (
               <Typography variant="caption" sx={{ color: '#111', fontWeight: 800, fontSize: '0.64rem' }}>
