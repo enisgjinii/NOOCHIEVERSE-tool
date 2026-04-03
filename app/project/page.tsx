@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { EffectComposer } from '@react-three/postprocessing'
@@ -15,8 +15,16 @@ import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
+import SaveAltRoundedIcon from '@mui/icons-material/SaveAltRounded'
 import VerticalSplitRoundedIcon from '@mui/icons-material/VerticalSplitRounded'
-import { NoochieverseMap2D } from '@/components/noochieverse-map-2d'
+import {
+  NoochieverseMap2D,
+  type PlannerMapCategory,
+  type PlannerMapItem,
+  type PlannerPlacementPreset,
+  type PlannerWorldMapData,
+} from '@/components/noochieverse-map-2d'
+import { NOOCHIEVERSE_DEFAULT_LAYOUT_JSON } from './default-layout'
 
 /* ── Constants ──────────────────────────────── */
 
@@ -54,6 +62,9 @@ const UPPER_GROVE_OFFSET: [number, number, number] = [18, 0, 18.5]
 const DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [18, GROUND_Y + 6.1, -33]
 const SECOND_DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [54, GROUND_Y + 5.6, -36]
 const THIRD_DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [82, GROUND_Y + 5.2, -30]
+const LAYOUT_EXPORT_KIND = 'noochieverse-layout'
+const LAYOUT_EXPORT_VERSION = 1
+const LAYOUT_DRAFT_STORAGE_KEY = 'noochieverse:layout-draft:v1'
 
 type MovementKey = 'w' | 'a' | 's' | 'd' | 'arrowup' | 'arrowleft' | 'arrowdown' | 'arrowright' | 'shift'
 type MovementState = Record<MovementKey, boolean>
@@ -741,24 +752,64 @@ function plannerDistance2D(x1: number, z1: number, x2: number, z2: number) {
   return Math.hypot(x2 - x1, z2 - z1)
 }
 
+function plannerColliderRadiusForAsset(label: string, category: ReturnType<typeof plannerCategoryForLabel>, footprint: { width: number; height: number }) {
+  const normalized = label.toLowerCase()
+  const base = Math.max(footprint.width, footprint.height)
+
+  if (category === 'structure') return Math.max(1, base * 0.36)
+  if (category === 'vehicle') return Math.max(1.2, base * 0.34)
+  if (normalized.includes('campfire')) return 1.05
+  if (
+    normalized.includes('tree')
+    || normalized.includes('pine')
+    || normalized.includes('birch')
+    || normalized.includes('maple')
+    || normalized.includes('palm')
+    || normalized.includes('dead trees')
+  ) return Math.max(0.9, base * 0.3)
+  return 0
+}
+
+function computePlannerBounds(items: PlannerMapItem[], hotspots: Array<{ x: number; z: number; radius: number }>) {
+  const plottedPoints = [
+    ...items.map((item) => ({ x: item.x, z: item.z, padding: Math.max(item.footprint.width, item.footprint.height) + 4 })),
+    ...hotspots.map((hotspot) => ({ x: hotspot.x, z: hotspot.z, padding: hotspot.radius + 4 })),
+  ]
+
+  return {
+    minX: Math.min(-WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x - point.padding)),
+    maxX: Math.max(WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x + point.padding)),
+    minZ: Math.min(-WORLD_LIMIT_Z - 4, ...plottedPoints.map((point) => point.z - point.padding)),
+    maxZ: Math.max(WORLD_LIMIT_Z, ...plottedPoints.map((point) => point.z + point.padding)),
+  }
+}
+
 const NOOCHIEVERSE_2D_WORLD = (() => {
-  const assetItems = SCENE_ASSETS
-    .filter((asset) => asset.kind !== 'cloud')
-    .map((asset, index) => {
+  const sceneAssetSources = [
+    ...PRIMARY_GROUND_ASSETS.map((asset) => ({ ...asset, sceneLayer: 'primary' as const })),
+    ...DETAIL_GROUND_ASSETS.map((asset) => ({ ...asset, sceneLayer: 'detail' as const })),
+  ]
+
+  const assetItems = sceneAssetSources.map((asset, index) => {
       const label = formatPlannerAssetLabel(asset.url)
       const category = plannerCategoryForLabel(label)
+      const footprint = plannerFootprintForLabel(label, asset.size, category)
       return {
         id: `asset-${index}`,
         label,
         category,
         x: asset.pos[0],
+        y: asset.pos[1],
         z: asset.pos[2],
         rotation: asset.rot ?? 0,
         size: asset.size,
         accent: plannerAccentForLabel(label, category),
         description: plannerDescriptionForLabel(label, category),
         importance: plannerImportanceForCategory(category),
-        footprint: plannerFootprintForLabel(label, asset.size, category),
+        assetUrl: asset.url,
+        sceneLayer: asset.sceneLayer,
+        colliderRadius: plannerColliderRadiusForAsset(label, category, footprint),
+        footprint,
       }
     })
 
@@ -784,12 +835,16 @@ const NOOCHIEVERSE_2D_WORLD = (() => {
       label: 'Donut World Vista',
       category: 'landmark' as const,
       x: DONUT_WORLD_LANDMARK_POSITION[0],
+      y: DONUT_WORLD_LANDMARK_POSITION[1],
       z: DONUT_WORLD_LANDMARK_POSITION[2],
       rotation: 0.16,
       size: 8.2,
       accent: '#b58cff',
       description: 'Primary floating donut-world landmark visible across the horizon line of the 3D scene.',
       importance: 5,
+      assetUrl: DONUT_WORLD_URL,
+      sceneLayer: 'landmark' as const,
+      colliderRadius: 0,
       footprint: { width: 8.6, height: 8.6 },
     },
     {
@@ -797,12 +852,16 @@ const NOOCHIEVERSE_2D_WORLD = (() => {
       label: 'Donut World Vista II',
       category: 'landmark' as const,
       x: SECOND_DONUT_WORLD_LANDMARK_POSITION[0],
+      y: SECOND_DONUT_WORLD_LANDMARK_POSITION[1],
       z: SECOND_DONUT_WORLD_LANDMARK_POSITION[2],
       rotation: -0.22,
       size: 7.1,
       accent: '#b58cff',
       description: 'Second horizon landmark anchoring the middle-right districts from a distance.',
       importance: 5,
+      assetUrl: DONUT_WORLD_URL,
+      sceneLayer: 'landmark' as const,
+      colliderRadius: 0,
       footprint: { width: 7.8, height: 7.8 },
     },
     {
@@ -810,12 +869,16 @@ const NOOCHIEVERSE_2D_WORLD = (() => {
       label: 'Donut World Vista III',
       category: 'landmark' as const,
       x: THIRD_DONUT_WORLD_LANDMARK_POSITION[0],
+      y: THIRD_DONUT_WORLD_LANDMARK_POSITION[1],
       z: THIRD_DONUT_WORLD_LANDMARK_POSITION[2],
       rotation: 0.28,
       size: 6.6,
       accent: '#b58cff',
       description: 'Third distant landmark reinforcing the far-east skyline in the expanded world.',
       importance: 5,
+      assetUrl: DONUT_WORLD_URL,
+      sceneLayer: 'landmark' as const,
+      colliderRadius: 0,
       footprint: { width: 7.2, height: 7.2 },
     },
   ]
@@ -827,34 +890,244 @@ const NOOCHIEVERSE_2D_WORLD = (() => {
     })),
     ...distantLandmarks,
   ]
-  const plottedPoints = [
-    ...items.map((item) => ({ x: item.x, z: item.z, padding: Math.max(item.footprint.width, item.footprint.height) + 4 })),
-    ...EXPLORATION_HOTSPOTS.map((hotspot) => ({ x: hotspot.position[0], z: hotspot.position[2], padding: hotspot.radius + 4 })),
-  ]
-
-  const bounds = {
-    minX: Math.min(-WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x - point.padding)),
-    maxX: Math.max(WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x + point.padding)),
-    minZ: Math.min(-WORLD_LIMIT_Z - 4, ...plottedPoints.map((point) => point.z - point.padding)),
-    maxZ: Math.max(WORLD_LIMIT_Z, ...plottedPoints.map((point) => point.z + point.padding)),
-  }
+  const hotspots = EXPLORATION_HOTSPOTS.map((hotspot) => ({
+    id: hotspot.id,
+    title: hotspot.title,
+    badge: hotspot.badge,
+    description: hotspot.description,
+    x: hotspot.position[0],
+    z: hotspot.position[2],
+    radius: hotspot.radius,
+    accent: hotspot.accent,
+  }))
 
   return {
-    bounds,
+    bounds: computePlannerBounds(items, hotspots),
     districts: PLANNER_DISTRICTS.map((district) => ({ ...district })),
     items,
-    hotspots: EXPLORATION_HOTSPOTS.map((hotspot) => ({
-      id: hotspot.id,
-      title: hotspot.title,
-      badge: hotspot.badge,
-      description: hotspot.description,
-      x: hotspot.position[0],
-      z: hotspot.position[2],
-      radius: hotspot.radius,
-      accent: hotspot.accent,
-    })),
+    hotspots,
   }
 })()
+
+const NOOCHIEVERSE_PLACEMENT_LIBRARY: PlannerPlacementPreset[] = [
+  {
+    id: 'place-cabin',
+    label: 'Cabin',
+    category: 'structure',
+    assetUrl: `${BASE}/Cabin.glb`,
+    size: 4.2,
+    accent: '#8bc6ff',
+    description: 'Place a cabin structure and sync it into the 3D world.',
+    sceneLayer: 'primary',
+    colliderRadius: 1.95,
+    footprint: { width: 6.1, height: 4.8 },
+  },
+  {
+    id: 'place-tree-house',
+    label: 'Tree House',
+    category: 'structure',
+    assetUrl: `${BASE}/Tree%20House.glb`,
+    size: 5,
+    accent: '#8fe3b0',
+    description: 'Place a tree house lookout synced to the 3D layout.',
+    sceneLayer: 'primary',
+    colliderRadius: 2.2,
+    footprint: { width: 6.6, height: 6.2 },
+  },
+  {
+    id: 'place-tent',
+    label: 'Tent',
+    category: 'structure',
+    assetUrl: `${BASE}/Tent%20(1).glb`,
+    size: 1.95,
+    accent: '#f3c65c',
+    description: 'Place a tent in the 2D plan and see it appear in 3D.',
+    sceneLayer: 'primary',
+    colliderRadius: 1.05,
+    footprint: { width: 3.2, height: 2.6 },
+  },
+  {
+    id: 'place-bar',
+    label: 'Bar',
+    category: 'structure',
+    assetUrl: `${BASE}/Bar.glb`,
+    size: 3.8,
+    accent: '#f28bb3',
+    description: 'Place a community bar building synced with 3D.',
+    sceneLayer: 'primary',
+    colliderRadius: 1.8,
+    footprint: { width: 7.4, height: 5.2 },
+  },
+  {
+    id: 'place-campfire',
+    label: 'Campfire',
+    category: 'landmark',
+    assetUrl: `${BASE}/Campfire.glb`,
+    size: 0.9,
+    accent: '#f5b74a',
+    description: 'Place a campfire landmark at ground level.',
+    sceneLayer: 'primary',
+    colliderRadius: 1.05,
+    footprint: { width: 2.4, height: 2.4 },
+  },
+  {
+    id: 'place-truck',
+    label: 'Open Truck',
+    category: 'vehicle',
+    assetUrl: `${BASE}/Open%20Truck.glb`,
+    size: 3,
+    accent: '#8da3bb',
+    description: 'Place a truck and sync its footprint to the 3D scene.',
+    sceneLayer: 'primary',
+    colliderRadius: 1.5,
+    footprint: { width: 5.8, height: 2.4 },
+  },
+  {
+    id: 'place-trees',
+    label: 'Trees',
+    category: 'nature',
+    assetUrl: `${BASE}/Trees.glb`,
+    size: 5.2,
+    accent: '#7fbe88',
+    description: 'Place a dense tree cluster into the shared layout.',
+    sceneLayer: 'primary',
+    colliderRadius: 1.75,
+    footprint: { width: 4.7, height: 4.7 },
+  },
+  {
+    id: 'place-bushes',
+    label: 'Bushes',
+    category: 'nature',
+    assetUrl: `${BASE}/Bushes.glb`,
+    size: 1.55,
+    accent: '#7fbe88',
+    description: 'Place bushes in the 2D planner and mirror them in 3D.',
+    sceneLayer: 'detail',
+    colliderRadius: 0,
+    footprint: { width: 2.2, height: 2.2 },
+  },
+  {
+    id: 'place-rocks',
+    label: 'Rocks',
+    category: 'prop',
+    assetUrl: `${BASE}/Rocks.glb`,
+    size: 0.95,
+    accent: '#c79c63',
+    description: 'Place a rock cluster as a synced prop.',
+    sceneLayer: 'detail',
+    colliderRadius: 0,
+    footprint: { width: 1.6, height: 1.6 },
+  },
+] as const
+
+interface PlannerLayoutExportPayload {
+  kind: typeof LAYOUT_EXPORT_KIND
+  version: typeof LAYOUT_EXPORT_VERSION
+  exportedAt: string
+  itemCount: number
+  items: PlannerMapItem[]
+}
+
+const VALID_PLANNER_CATEGORIES = new Set<PlannerMapCategory>(['structure', 'vehicle', 'nature', 'prop', 'landmark'])
+
+function clonePlannerMapItems(items: PlannerMapItem[]) {
+  return items.map((item) => ({
+    ...item,
+    footprint: { ...item.footprint },
+  }))
+}
+
+function normalizeFiniteNumber(value: unknown, fallback: number) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function normalizePlannerMapItem(rawItem: unknown, index: number): PlannerMapItem | null {
+  if (!rawItem || typeof rawItem !== 'object') return null
+
+  const candidate = rawItem as Partial<PlannerMapItem> & { [key: string]: unknown }
+  const label = typeof candidate.label === 'string' && candidate.label.trim().length > 0
+    ? candidate.label.trim()
+    : `Imported Asset ${index + 1}`
+  const category = typeof candidate.category === 'string' && VALID_PLANNER_CATEGORIES.has(candidate.category as PlannerMapCategory)
+    ? candidate.category as PlannerMapCategory
+    : plannerCategoryForLabel(label)
+  const size = Math.max(0.2, normalizeFiniteNumber(candidate.size, 1))
+  const fallbackFootprint = plannerFootprintForLabel(label, size, category)
+  const rawFootprint = candidate.footprint && typeof candidate.footprint === 'object'
+    ? candidate.footprint as { width?: unknown; height?: unknown }
+    : null
+  const footprint = {
+    width: Math.max(0.4, normalizeFiniteNumber(rawFootprint?.width, fallbackFootprint.width)),
+    height: Math.max(0.4, normalizeFiniteNumber(rawFootprint?.height, fallbackFootprint.height)),
+  }
+  const sceneLayer = candidate.sceneLayer === 'detail' || candidate.sceneLayer === 'landmark' || candidate.sceneLayer === 'primary'
+    ? candidate.sceneLayer
+    : category === 'landmark'
+      ? 'landmark'
+      : 'primary'
+
+  return {
+    id: typeof candidate.id === 'string' && candidate.id.trim().length > 0 ? candidate.id : `imported-${index}`,
+    label,
+    category,
+    x: normalizeFiniteNumber(candidate.x, 0),
+    y: normalizeFiniteNumber(candidate.y, GROUND_Y),
+    z: normalizeFiniteNumber(candidate.z, 0),
+    rotation: normalizeFiniteNumber(candidate.rotation, 0),
+    size,
+    accent: typeof candidate.accent === 'string' && candidate.accent.trim().length > 0
+      ? candidate.accent
+      : plannerAccentForLabel(label, category),
+    description: typeof candidate.description === 'string' && candidate.description.trim().length > 0
+      ? candidate.description
+      : plannerDescriptionForLabel(label, category),
+    importance: Math.max(1, Math.round(normalizeFiniteNumber(candidate.importance, plannerImportanceForCategory(category)))),
+    hotspotId: typeof candidate.hotspotId === 'string' && candidate.hotspotId.trim().length > 0 ? candidate.hotspotId : undefined,
+    assetUrl: typeof candidate.assetUrl === 'string' && candidate.assetUrl.trim().length > 0 ? candidate.assetUrl : undefined,
+    sceneLayer,
+    colliderRadius: Math.max(0, normalizeFiniteNumber(candidate.colliderRadius, plannerColliderRadiusForAsset(label, category, footprint))),
+    footprint,
+  }
+}
+
+function parsePlannerLayoutPayload(rawText: string) {
+  if (!rawText.trim()) return null
+
+  try {
+    const parsed = JSON.parse(rawText) as PlannerLayoutExportPayload | PlannerMapItem[] | { items?: unknown }
+    const rawItems = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray(parsed.items)
+        ? parsed.items
+        : null
+
+    if (!rawItems) return null
+
+    const normalizedItems = rawItems
+      .map((item, index) => normalizePlannerMapItem(item, index))
+      .filter((item): item is PlannerMapItem => item !== null)
+
+    return normalizedItems.length > 0 ? normalizedItems : null
+  } catch {
+    return null
+  }
+}
+
+function serializePlannerLayoutPayload(items: PlannerMapItem[]) {
+  const payload: PlannerLayoutExportPayload = {
+    kind: LAYOUT_EXPORT_KIND,
+    version: LAYOUT_EXPORT_VERSION,
+    exportedAt: new Date().toISOString(),
+    itemCount: items.length,
+    items: clonePlannerMapItems(items),
+  }
+
+  return JSON.stringify(payload, null, 2)
+}
+
+const DEFAULT_LAYOUT_OVERRIDE_ITEMS = parsePlannerLayoutPayload(NOOCHIEVERSE_DEFAULT_LAYOUT_JSON)
+const HAS_DEFAULT_LAYOUT_OVERRIDE = DEFAULT_LAYOUT_OVERRIDE_ITEMS !== null
+const DEFAULT_LAYOUT_ITEMS = clonePlannerMapItems(DEFAULT_LAYOUT_OVERRIDE_ITEMS ?? NOOCHIEVERSE_2D_WORLD.items)
 
 function isInteractiveTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -866,6 +1139,100 @@ function isInteractiveTarget(target: EventTarget | null) {
     || tag === 'SELECT'
     || tag === 'BUTTON'
     || target.getAttribute('role') === 'slider'
+  )
+}
+
+function LayoutTransferPanel({
+  hasSavedDraft,
+  statusMessage,
+  onSaveDraft,
+  onRestoreDraft,
+  onDownloadJson,
+  onCopyJson,
+  onImportJson,
+  onResetToDefault,
+}: {
+  hasSavedDraft: boolean
+  statusMessage: string | null
+  onSaveDraft: () => void
+  onRestoreDraft: () => void
+  onDownloadJson: () => void
+  onCopyJson: () => void
+  onImportJson: (event: ChangeEvent<HTMLInputElement>) => void
+  onResetToDefault: () => void
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  return (
+    <Box
+      sx={{
+        width: 360,
+        p: 1.5,
+        borderRadius: 2,
+        bgcolor: 'rgba(255,255,255,0.94)',
+        border: '1px solid rgba(0,0,0,0.12)',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
+        boxShadow: '0 20px 48px rgba(0,0,0,0.12)',
+      }}
+    >
+      <Stack spacing={1}>
+        <Stack spacing={0.45}>
+          <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '0.62rem', color: '#111' }}>
+            Client save + developer handoff
+          </Typography>
+          <Typography variant="caption" sx={{ color: 'rgba(17,17,17,0.64)', fontSize: '0.7rem', lineHeight: 1.5 }}>
+            Save a draft on this device, export the edited map as JSON, and later paste that export into <Box component="code" sx={{ fontFamily: 'ui-monospace, SFMono-Regular, monospace', fontSize: '0.68rem', bgcolor: 'rgba(0,0,0,0.05)', px: 0.45, py: 0.1, borderRadius: 0.8 }}>app/project/default-layout.ts</Box> to make it the new startup default.
+          </Typography>
+        </Stack>
+
+        <Stack direction="row" spacing={0.8} flexWrap="wrap" useFlexGap>
+          <Button
+            size="small"
+            variant="contained"
+            onClick={onSaveDraft}
+            sx={{ bgcolor: '#111', color: '#fff', boxShadow: 'none', '&:hover': { bgcolor: '#222', boxShadow: 'none' } }}
+          >
+            Save draft
+          </Button>
+          <Button size="small" variant="outlined" onClick={onDownloadJson} sx={{ borderColor: 'rgba(0,0,0,0.14)', color: '#111' }}>
+            Download JSON
+          </Button>
+          <Button size="small" variant="outlined" onClick={onCopyJson} sx={{ borderColor: 'rgba(0,0,0,0.14)', color: '#111' }}>
+            Copy JSON
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => fileInputRef.current?.click()}
+            sx={{ borderColor: 'rgba(0,0,0,0.14)', color: '#111' }}
+          >
+            Import JSON
+          </Button>
+          {hasSavedDraft && (
+            <Button size="small" variant="outlined" onClick={onRestoreDraft} sx={{ borderColor: 'rgba(0,0,0,0.14)', color: '#111' }}>
+              Restore draft
+            </Button>
+          )}
+          <Button size="small" variant="outlined" color="inherit" onClick={onResetToDefault} sx={{ borderColor: 'rgba(0,0,0,0.14)', color: 'rgba(17,17,17,0.72)' }}>
+            Reset default
+          </Button>
+        </Stack>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={onImportJson}
+          hidden
+          aria-label="Import saved layout JSON"
+        />
+
+        <Typography variant="caption" sx={{ color: statusMessage ? '#111' : 'rgba(17,17,17,0.56)', fontSize: '0.68rem', lineHeight: 1.45, minHeight: 20 }}>
+          {statusMessage ?? 'Tip: export the JSON file, let your client send it back to you, then paste it into the default-layout file when you want that version to boot by default.'}
+        </Typography>
+      </Stack>
+    </Box>
   )
 }
 
@@ -1173,11 +1540,11 @@ function fadeInRange(progress: number, start: number, end: number) {
   return easeInOutCubic(normalized)
 }
 
-function resolveWorldCollisions(nextPosition: THREE.Vector3, scratch: THREE.Vector3) {
+function resolveWorldCollisions(nextPosition: THREE.Vector3, scratch: THREE.Vector3, colliders: WorldCollider[]) {
   for (let iteration = 0; iteration < 3; iteration += 1) {
     let adjusted = false
 
-    for (const collider of WORLD_COLLIDERS) {
+    for (const collider of colliders) {
       scratch.set(nextPosition.x - collider.position[0], 0, nextPosition.z - collider.position[2])
       const minimumDistance = PLAYER_RADIUS + collider.radius
       const distanceSq = scratch.lengthSq()
@@ -1452,9 +1819,11 @@ function ExplorerAvatar() {
 function PlayerController({
   playerRef,
   enabled,
+  worldColliders,
 }: {
   playerRef: RefObject<THREE.Group | null>
   enabled: boolean
+  worldColliders: WorldCollider[]
 }) {
   const avatarRootRef = useRef<THREE.Group>(null)
   const pressedRef = useRef<MovementState>({ ...EMPTY_MOVEMENT_STATE })
@@ -1530,7 +1899,7 @@ function PlayerController({
 
         nextPosition.copy(player.position)
         nextPosition.addScaledVector(forward, moveAxis * speed * delta)
-        resolveWorldCollisions(nextPosition, obstacleOffset)
+        resolveWorldCollisions(nextPosition, obstacleOffset, worldColliders)
 
         player.position.copy(nextPosition)
       }
@@ -1615,15 +1984,17 @@ function HotspotDetector({
   active,
   playerRef,
   onChange,
+  hotspots,
 }: {
   active: boolean
   playerRef: RefObject<THREE.Group | null>
   onChange: (hotspotId: HotspotId | null) => void
+  hotspots: HotspotDef[]
 }) {
   const currentHotspotRef = useRef<HotspotId | null>(null)
   const centers = useMemo(
-    () => EXPLORATION_HOTSPOTS.map((hotspot) => ({ hotspot, center: new THREE.Vector3(...hotspot.position) })),
-    [],
+    () => hotspots.map((hotspot) => ({ hotspot, center: new THREE.Vector3(...hotspot.position) })),
+    [hotspots],
   )
 
   useFrame(() => {
@@ -1688,6 +2059,13 @@ function HotspotMarker({ hotspot, active }: { hotspot: HotspotDef; active: boole
   )
 }
 
+interface SceneLandmarkDef {
+  id: string
+  position: [number, number, number]
+  scale: number
+  rotationY: number
+}
+
 /* ── SceneReady ─────────────────────────────── */
 function SceneReady({ onReady }: { onReady: () => void }) {
   const called = useRef(false)
@@ -1712,6 +2090,11 @@ interface SceneContentProps {
   playerControlsEnabled: boolean
   onHotspotChange: (hotspotId: HotspotId | null) => void
   activeHotspotId: HotspotId | null
+  primarySceneAssets: AssetDef[]
+  detailSceneAssets: AssetDef[]
+  landmarkAssets: SceneLandmarkDef[]
+  hotspots: HotspotDef[]
+  worldColliders: WorldCollider[]
 }
 
 function SceneContent({
@@ -1728,6 +2111,11 @@ function SceneContent({
   playerControlsEnabled,
   onHotspotChange,
   activeHotspotId,
+  primarySceneAssets,
+  detailSceneAssets,
+  landmarkAssets,
+  hotspots,
+  worldColliders,
 }: SceneContentProps) {
   const groundOpacity = introActive ? fadeInRange(introProgress, 0.9, 0.965) : 1
   const primaryOpacity = introActive ? fadeInRange(introProgress, 0.935, 0.985) : 1
@@ -1763,23 +2151,29 @@ function SceneContent({
       {introActive && <IntroDonutWorld progress={introProgress} nightMode={nightMode} />}
       {!introActive && (
         <>
-          <DistantDonutWorld nightMode={nightMode} position={DONUT_WORLD_LANDMARK_POSITION} scale={8.2} rotationY={0.16} />
-          <DistantDonutWorld nightMode={nightMode} position={SECOND_DONUT_WORLD_LANDMARK_POSITION} scale={7.1} rotationY={-0.22} />
-          <DistantDonutWorld nightMode={nightMode} position={THIRD_DONUT_WORLD_LANDMARK_POSITION} scale={6.6} rotationY={0.28} />
+          {landmarkAssets.map((landmark) => (
+            <DistantDonutWorld
+              key={landmark.id}
+              nightMode={nightMode}
+              position={landmark.position}
+              scale={landmark.scale}
+              rotationY={landmark.rotationY}
+            />
+          ))}
         </>
       )}
       <GroundPlane nightMode={nightMode} opacity={groundOpacity} />
       <Particles nightMode={nightMode} opacity={primaryOpacity} />
       <Birds nightMode={nightMode} opacity={birdsOpacity} />
-      {EXPLORATION_HOTSPOTS.map((hotspot) => (
+      {hotspots.map((hotspot) => (
         <HotspotMarker key={hotspot.id} hotspot={hotspot} active={activeHotspotId === hotspot.id} />
       ))}
 
-      {PRIMARY_GROUND_ASSETS.map((asset, i) => (
+      {primarySceneAssets.map((asset, i) => (
         <SceneAsset key={`pg${i}`} {...asset} size={asset.size * FARM_ASSET_SCALE_MULTIPLIER} nightMode={nightMode} opacity={primaryOpacity} />
       ))}
 
-      {DETAIL_GROUND_ASSETS.map((asset, i) => (
+      {detailSceneAssets.map((asset, i) => (
         <SceneAsset key={`dg${i}`} {...asset} size={asset.size * FARM_ASSET_SCALE_MULTIPLIER} nightMode={nightMode} opacity={detailOpacity} />
       ))}
 
@@ -1793,12 +2187,13 @@ function SceneContent({
 
       {!introActive && (
         <>
-          <PlayerController playerRef={playerRef} enabled={playerControlsEnabled} />
+          <PlayerController playerRef={playerRef} enabled={playerControlsEnabled} worldColliders={worldColliders} />
           <FollowCamera playerRef={playerRef} enabled />
           <HotspotDetector
             active={playerControlsEnabled}
             playerRef={playerRef}
             onChange={onHotspotChange}
+            hotspots={hotspots}
           />
         </>
       )}
@@ -1969,11 +2364,15 @@ function AssetBadge({ nightMode, count }: { nightMode: boolean; count: number })
 export default function ProjectPage() {
   const [loaded, setLoaded]             = useState(false)
   const [showPanel, setShowPanel]       = useState(false)
+  const [showLayoutTransferPanel, setShowLayoutTransferPanel] = useState(false)
   const [lineWeight, setLineWeight]     = useState(2.45)
   const [fillOpacity, setFillOpacity]   = useState(0.38)
   const [detailPreserve, setDetailPreserve] = useState(0.64)
   const [introActive, setIntroActive]   = useState(INTRO_ENABLED)
   const [introProgress, setIntroProgress] = useState(INTRO_ENABLED ? 0 : 1)
+  const [layoutItems, setLayoutItems]   = useState<PlannerMapItem[]>(() => clonePlannerMapItems(DEFAULT_LAYOUT_ITEMS))
+  const [layoutSaveStatus, setLayoutSaveStatus] = useState<string | null>(HAS_DEFAULT_LAYOUT_OVERRIDE ? 'Custom default layout loaded from app/project/default-layout.ts.' : null)
+  const [hasSavedLayoutDraft, setHasSavedLayoutDraft] = useState(false)
   const [activeHotspotId, setActiveHotspotId] = useState<HotspotId | null>(null)
   const [selectedHotspotId, setSelectedHotspotId] = useState<HotspotId | null>(null)
   const [splitLayout, setSplitLayout]               = useState(false)
@@ -1994,6 +2393,148 @@ export default function ProjectPage() {
   const handleMapHotspotSelect = useCallback((hotspotId: string | null) => {
     setSelectedHotspotId((hotspotId as HotspotId | null) ?? null)
   }, [])
+  const applyImportedLayoutText = useCallback((rawText: string, sourceLabel: string) => {
+    const importedItems = parsePlannerLayoutPayload(rawText)
+    if (!importedItems) {
+      setLayoutSaveStatus(`Couldn't import ${sourceLabel}. Please use a valid NOOCHIEVERSE layout JSON export.`)
+      return false
+    }
+
+    setLayoutItems(clonePlannerMapItems(importedItems))
+    setSelectedHotspotId(null)
+    setActiveHotspotId(null)
+    setLayoutSaveStatus(`Imported ${importedItems.length} map objects from ${sourceLabel}.`)
+    return true
+  }, [])
+  const handleSaveDraft = useCallback(() => {
+    if (typeof window === 'undefined') return
+
+    window.localStorage.setItem(LAYOUT_DRAFT_STORAGE_KEY, serializePlannerLayoutPayload(layoutItems))
+    setHasSavedLayoutDraft(true)
+    setLayoutSaveStatus('Layout draft saved on this device.')
+  }, [layoutItems])
+  const handleRestoreDraft = useCallback(() => {
+    if (typeof window === 'undefined') return
+
+    const storedDraft = window.localStorage.getItem(LAYOUT_DRAFT_STORAGE_KEY)
+    if (!storedDraft) {
+      setHasSavedLayoutDraft(false)
+      setLayoutSaveStatus('No saved draft was found on this device yet.')
+      return
+    }
+
+    applyImportedLayoutText(storedDraft, 'your saved draft')
+  }, [applyImportedLayoutText])
+  const handleDownloadLayoutJson = useCallback(() => {
+    if (typeof window === 'undefined') return
+
+    const payload = serializePlannerLayoutPayload(layoutItems)
+    const blob = new Blob([payload], { type: 'application/json' })
+    const objectUrl = window.URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = objectUrl
+    anchor.download = `noochieverse-layout-${new Date().toISOString().slice(0, 10)}.json`
+    anchor.click()
+    window.URL.revokeObjectURL(objectUrl)
+    setLayoutSaveStatus('Layout JSON downloaded. Your client can send that file back to you later.')
+  }, [layoutItems])
+  const handleCopyLayoutJson = useCallback(async () => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      setLayoutSaveStatus('Clipboard access is unavailable here. Download the JSON file instead.')
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(serializePlannerLayoutPayload(layoutItems))
+      setLayoutSaveStatus('Layout JSON copied to clipboard.')
+    } catch {
+      setLayoutSaveStatus('Clipboard permission was blocked. Download the JSON file instead.')
+    }
+  }, [layoutItems])
+  const handleImportLayoutJson = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    const fileText = await file.text()
+    applyImportedLayoutText(fileText, file.name)
+  }, [applyImportedLayoutText])
+  const handleResetLayoutToDefault = useCallback(() => {
+    setLayoutItems(clonePlannerMapItems(DEFAULT_LAYOUT_ITEMS))
+    setSelectedHotspotId(null)
+    setActiveHotspotId(null)
+    setLayoutSaveStatus(HAS_DEFAULT_LAYOUT_OVERRIDE
+      ? 'Layout reset to the configured project default from app/project/default-layout.ts.'
+      : 'Layout reset to the built-in NOOCHIEVERSE base map.')
+  }, [])
+  const syncedHotspots = useMemo<HotspotDef[]>(() => {
+    return EXPLORATION_HOTSPOTS.map((hotspot) => {
+      const linkedItem = layoutItems.find((item) => item.hotspotId === hotspot.id)
+      if (!linkedItem) return hotspot
+
+      return {
+        ...hotspot,
+        position: [linkedItem.x, GROUND_Y, linkedItem.z],
+      }
+    })
+  }, [layoutItems])
+  const plannerWorld = useMemo<PlannerWorldMapData>(() => {
+    const hotspots = syncedHotspots.map((hotspot) => ({
+      id: hotspot.id,
+      title: hotspot.title,
+      badge: hotspot.badge,
+      description: hotspot.description,
+      x: hotspot.position[0],
+      z: hotspot.position[2],
+      radius: hotspot.radius,
+      accent: hotspot.accent,
+    }))
+
+    return {
+      bounds: computePlannerBounds(layoutItems, hotspots),
+      districts: NOOCHIEVERSE_2D_WORLD.districts.map((district) => ({ ...district })),
+      items: layoutItems,
+      hotspots,
+    }
+  }, [layoutItems, syncedHotspots])
+  const primarySceneAssets = useMemo<AssetDef[]>(() => (
+    layoutItems
+      .filter((item) => item.assetUrl && item.sceneLayer !== 'detail' && item.sceneLayer !== 'landmark')
+      .map((item) => ({
+        url: item.assetUrl!,
+        pos: [item.x, item.y ?? GROUND_Y, item.z] as [number, number, number],
+        size: item.size,
+        rot: item.rotation,
+      }))
+  ), [layoutItems])
+  const detailSceneAssets = useMemo<AssetDef[]>(() => (
+    layoutItems
+      .filter((item) => item.assetUrl && item.sceneLayer === 'detail')
+      .map((item) => ({
+        url: item.assetUrl!,
+        pos: [item.x, item.y ?? GROUND_Y, item.z] as [number, number, number],
+        size: item.size,
+        rot: item.rotation,
+      }))
+  ), [layoutItems])
+  const landmarkAssets = useMemo<SceneLandmarkDef[]>(() => (
+    layoutItems
+      .filter((item) => item.assetUrl === DONUT_WORLD_URL || item.sceneLayer === 'landmark')
+      .map((item) => ({
+        id: item.id,
+        position: [item.x, item.y ?? GROUND_Y + 6, item.z] as [number, number, number],
+        scale: item.size,
+        rotationY: item.rotation,
+      }))
+  ), [layoutItems])
+  const worldColliders = useMemo<WorldCollider[]>(() => (
+    layoutItems
+      .filter((item) => (item.colliderRadius ?? 0) > 0)
+      .map((item) => ({
+        position: [item.x, GROUND_Y, item.z] as [number, number, number],
+        radius: item.colliderRadius ?? 0,
+      }))
+  ), [layoutItems])
   const nightMode = false
   const activeHotspot = activeHotspotId ? HOTSPOT_BY_ID[activeHotspotId] : null
   const selectedHotspot = selectedHotspotId ? HOTSPOT_BY_ID[selectedHotspotId] : null
@@ -2003,6 +2544,24 @@ export default function ProjectPage() {
   useEffect(() => {
     activeHotspotRef.current = activeHotspotId
   }, [activeHotspotId])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    setHasSavedLayoutDraft(Boolean(window.localStorage.getItem(LAYOUT_DRAFT_STORAGE_KEY)))
+  }, [])
+
+  useEffect(() => {
+    if (!layoutSaveStatus) return
+
+    const timeout = window.setTimeout(() => {
+      setLayoutSaveStatus((current) => (current === layoutSaveStatus ? null : current))
+    }, 4200)
+
+    return () => {
+      window.clearTimeout(timeout)
+    }
+  }, [layoutSaveStatus])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -2033,11 +2592,13 @@ export default function ProjectPage() {
       {splitLayout && (
         <Box sx={{ position: 'relative', width: '50%', height: '100%', flexShrink: 0, borderRight: '2px solid rgba(0,0,0,0.12)', zIndex: 0 }}>
           <NoochieverseMap2D
-            world={NOOCHIEVERSE_2D_WORLD}
+            world={plannerWorld}
             activeHotspotId={activeHotspotId}
             selectedHotspotId={selectedHotspotId}
             playerRef={playerRef}
             onHotspotSelect={handleMapHotspotSelect}
+            onItemsChange={setLayoutItems}
+            placementLibrary={NOOCHIEVERSE_PLACEMENT_LIBRARY as PlannerPlacementPreset[]}
           />
         </Box>
       )}
@@ -2069,6 +2630,11 @@ export default function ProjectPage() {
             playerControlsEnabled={!selectedHotspotId}
             onHotspotChange={handleHotspotChange}
             activeHotspotId={activeHotspotId}
+            primarySceneAssets={primarySceneAssets}
+            detailSceneAssets={detailSceneAssets}
+            landmarkAssets={landmarkAssets}
+            hotspots={syncedHotspots}
+            worldColliders={worldColliders}
           />
         </Suspense>
       </Canvas>
@@ -2136,6 +2702,32 @@ export default function ProjectPage() {
           </IconButton>
         </Tooltip>
 
+        {splitLayout && (
+          <Button
+            startIcon={<SaveAltRoundedIcon sx={{ fontSize: 15 }} />}
+            onClick={() => setShowLayoutTransferPanel((value) => !value)}
+            sx={{
+              bgcolor: showLayoutTransferPanel ? '#111' : 'rgba(255,255,255,0.88)',
+              border: '1px solid rgba(0,0,0,0.15)',
+              color: showLayoutTransferPanel ? '#fff' : '#111',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              borderRadius: 1.5,
+              fontWeight: 700,
+              fontSize: '0.72rem',
+              letterSpacing: 1,
+              textTransform: 'uppercase',
+              px: 1.5,
+              py: 0.85,
+              minWidth: 0,
+              boxShadow: 'none',
+              '&:hover': { bgcolor: showLayoutTransferPanel ? '#222' : '#fff', boxShadow: 'none' },
+            }}
+          >
+            {showLayoutTransferPanel ? 'Hide save' : 'Save layout'}
+          </Button>
+        )}
+
         {/* Ink controls toggle */}
         <Tooltip title="Ink Controls" placement="bottom">
           <IconButton
@@ -2177,16 +2769,33 @@ export default function ProjectPage() {
         </Link>
       </Stack>
 
-      {/* ── Ink controls panel (slides in below top-right) ── */}
-      {showPanel && (
+      {/* ── Utility panels (stacked below top-right controls) ── */}
+      {(showPanel || (splitLayout && showLayoutTransferPanel)) && (
         <Box sx={{ position: 'absolute', top: 76, right: 20, zIndex: 12 }}>
-          <ControlsPanel
-            lineWeight={lineWeight} setLineWeight={setLineWeight}
-            fillOpacity={fillOpacity} setFillOpacity={setFillOpacity}
-            detailPreserve={detailPreserve} setDetailPreserve={setDetailPreserve}
-            nightMode={nightMode}
-            onClose={() => setShowPanel(false)}
-          />
+          <Stack spacing={1} alignItems="flex-end">
+            {showPanel && (
+              <ControlsPanel
+                lineWeight={lineWeight} setLineWeight={setLineWeight}
+                fillOpacity={fillOpacity} setFillOpacity={setFillOpacity}
+                detailPreserve={detailPreserve} setDetailPreserve={setDetailPreserve}
+                nightMode={nightMode}
+                onClose={() => setShowPanel(false)}
+              />
+            )}
+
+            {splitLayout && showLayoutTransferPanel && (
+              <LayoutTransferPanel
+                hasSavedDraft={hasSavedLayoutDraft}
+                statusMessage={layoutSaveStatus}
+                onSaveDraft={handleSaveDraft}
+                onRestoreDraft={handleRestoreDraft}
+                onDownloadJson={handleDownloadLayoutJson}
+                onCopyJson={handleCopyLayoutJson}
+                onImportJson={handleImportLayoutJson}
+                onResetToDefault={handleResetLayoutToDefault}
+              />
+            )}
+          </Stack>
         </Box>
       )}
 

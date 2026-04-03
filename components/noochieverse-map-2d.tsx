@@ -40,6 +40,7 @@ export interface PlannerMapItem {
   label: string
   category: PlannerMapCategory
   x: number
+  y?: number
   z: number
   rotation: number
   size: number
@@ -47,6 +48,26 @@ export interface PlannerMapItem {
   description: string
   importance: number
   hotspotId?: string
+  assetUrl?: string
+  sceneLayer?: 'primary' | 'detail' | 'landmark'
+  colliderRadius?: number
+  footprint: {
+    width: number
+    height: number
+  }
+}
+
+export interface PlannerPlacementPreset {
+  id: string
+  label: string
+  category: PlannerMapCategory
+  assetUrl: string
+  size: number
+  rotation?: number
+  accent: string
+  description: string
+  sceneLayer?: 'primary' | 'detail' | 'landmark'
+  colliderRadius?: number
   footprint: {
     width: number
     height: number
@@ -77,6 +98,8 @@ interface NoochieverseMap2DProps {
   selectedHotspotId?: string | null
   playerRef?: RefObject<Group | null>
   onHotspotSelect?: (hotspotId: string | null) => void
+  onItemsChange?: (items: PlannerMapItem[]) => void
+  placementLibrary?: PlannerPlacementPreset[]
 }
 
 interface Point {
@@ -136,6 +159,13 @@ function alpha(hex: string, opacity: number) {
     : normalized
   const value = clamp(Math.round(opacity * 255), 0, 255).toString(16).padStart(2, '0')
   return `#${source}${value}`
+}
+
+function nextPlannerId(prefix: string) {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}-${crypto.randomUUID()}`
+  }
+  return `${prefix}-${Math.random().toString(36).slice(2, 10)}`
 }
 
 function hitOrientedRect(
@@ -521,12 +551,17 @@ export function NoochieverseMap2D({
   selectedHotspotId = null,
   playerRef,
   onHotspotSelect,
+  onItemsChange,
+  placementLibrary = [],
 }: NoochieverseMap2DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const panRef = useRef<Point>({ x: 0, y: 0 })
   const zoomRef = useRef(1)
   const dragStartRef = useRef<Point | null>(null)
+  const dragModeRef = useRef<'pan' | 'move-item' | null>(null)
+  const dragWorldStartRef = useRef<Point | null>(null)
+  const draggedItemStartRef = useRef<PlannerMapItem | null>(null)
   const panStartRef = useRef<Point>({ x: 0, y: 0 })
   const interactionMovedRef = useRef(false)
   const playerPoseRef = useRef<{ x: number; z: number; rotation: number } | null>(null)
@@ -540,6 +575,7 @@ export function NoochieverseMap2D({
   const [isDragging, setIsDragging] = useState(false)
   const [followPlayer, setFollowPlayer] = useState(false)
   const [showTrail, setShowTrail] = useState(true)
+  const [placementPresetId, setPlacementPresetId] = useState<string | null>(null)
   const [playerSnapshot, setPlayerSnapshot] = useState<{ x: number; z: number; rotation: number } | null>(null)
   const [layers, setLayers] = useState<LayerState>(INITIAL_LAYERS)
   const [hoveredKey, setHoveredKey] = useState<string | null>(null)
@@ -553,6 +589,18 @@ export function NoochieverseMap2D({
     () => Object.fromEntries(world.hotspots.map((hotspot) => [hotspot.id, hotspot])) as Record<string, PlannerMapHotspot>,
     [world.hotspots],
   )
+  const placementPresetById = useMemo(
+    () => Object.fromEntries(placementLibrary.map((preset) => [preset.id, preset])) as Record<string, PlannerPlacementPreset>,
+    [placementLibrary],
+  )
+  const defaultGroundY = useMemo(() => {
+    const samples = world.items
+      .map((item) => item.y)
+      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+
+    if (samples.length === 0) return 0
+    return samples.reduce((sum, value) => sum + value, 0) / samples.length
+  }, [world.items])
 
   const resolveTarget = useCallback((key: string | null): InspectTarget => {
     if (!key) return null
@@ -569,6 +617,7 @@ export function NoochieverseMap2D({
 
   const derivedSelectedKey = selectedKey ?? (selectedHotspotId ? `hotspot:${selectedHotspotId}` : null)
   const derivedSelectedTarget = resolveTarget(derivedSelectedKey)
+  const selectedItem = derivedSelectedTarget?.kind === 'item' ? derivedSelectedTarget.data : null
   const inspectTarget = derivedSelectedTarget ?? resolveTarget(hoveredKey)
   const syncedHotspotId = derivedSelectedTarget?.kind === 'hotspot'
     ? derivedSelectedTarget.data.id
@@ -625,12 +674,51 @@ export function NoochieverseMap2D({
     }
   }, [canvasSize])
 
+  const applyItemsChange = useCallback((nextItems: PlannerMapItem[]) => {
+    onItemsChange?.(nextItems)
+  }, [onItemsChange])
+
+  const updateItemById = useCallback((itemId: string, updater: (item: PlannerMapItem) => PlannerMapItem) => {
+    if (!onItemsChange) return
+    applyItemsChange(world.items.map((item) => (item.id === itemId ? updater(item) : item)))
+  }, [applyItemsChange, onItemsChange, world.items])
+
+  const placeItemAtPoint = useCallback((point: Point) => {
+    if (!placementPresetId || !onItemsChange) return false
+    const preset = placementPresetById[placementPresetId]
+    if (!preset) return false
+
+    const worldPoint = screenToWorld(point.x, point.y, panRef.current, zoomRef.current)
+    const nextItem: PlannerMapItem = {
+      id: nextPlannerId(preset.id),
+      label: preset.label,
+      category: preset.category,
+      x: worldPoint.x,
+      y: defaultGroundY,
+      z: worldPoint.y,
+      rotation: preset.rotation ?? 0,
+      size: preset.size,
+      accent: preset.accent,
+      description: preset.description,
+      importance: preset.category === 'landmark' ? 5 : preset.category === 'structure' || preset.category === 'vehicle' ? 4 : 2,
+      assetUrl: preset.assetUrl,
+      sceneLayer: preset.sceneLayer ?? 'primary',
+      colliderRadius: preset.colliderRadius,
+      footprint: { ...preset.footprint },
+    }
+
+    applyItemsChange([...world.items, nextItem])
+    setSelectedKey(`item:${nextItem.id}`)
+    onHotspotSelect?.(null)
+    return true
+  }, [applyItemsChange, defaultGroundY, onHotspotSelect, onItemsChange, placementPresetById, placementPresetId, world.items])
+
   useEffect(() => {
-    if (!selectedHotspotId || followPlayer) return
+    if (!selectedHotspotId || followPlayer || isDragging) return
     const hotspot = hotspotById[selectedHotspotId]
     if (!hotspot) return
     centerOnWorldPoint(hotspot.x, hotspot.z)
-  }, [centerOnWorldPoint, followPlayer, hotspotById, selectedHotspotId])
+  }, [centerOnWorldPoint, followPlayer, hotspotById, isDragging, selectedHotspotId])
 
   useEffect(() => {
     const container = containerRef.current
@@ -851,9 +939,28 @@ export function NoochieverseMap2D({
 
   const handlePointerDown = (event: ReactMouseEvent<HTMLCanvasElement>) => {
     const point = getScreenPoint(event)
+
+    if (placeItemAtPoint(point)) {
+      return
+    }
+
+    const pickedKey = pickTarget(point)
     dragStartRef.current = point
     panStartRef.current = { ...panRef.current }
     interactionMovedRef.current = false
+    dragModeRef.current = 'pan'
+
+    if (pickedKey?.startsWith('item:') && onItemsChange) {
+      const draggedItem = world.items.find((item) => item.id === pickedKey.slice(5))
+      if (draggedItem) {
+        dragModeRef.current = 'move-item'
+        dragWorldStartRef.current = screenToWorld(point.x, point.y, panRef.current, zoomRef.current)
+        draggedItemStartRef.current = draggedItem
+        setSelectedKey(pickedKey)
+        onHotspotSelect?.(draggedItem.hotspotId ?? null)
+      }
+    }
+
     setIsDragging(true)
   }
 
@@ -864,6 +971,23 @@ export function NoochieverseMap2D({
       const dx = point.x - dragStartRef.current.x
       const dy = point.y - dragStartRef.current.y
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) interactionMovedRef.current = true
+
+      if (dragModeRef.current === 'move-item' && draggedItemStartRef.current && dragWorldStartRef.current && onItemsChange) {
+        const worldPoint = screenToWorld(point.x, point.y, panRef.current, zoomRef.current)
+        const origin = draggedItemStartRef.current
+        const startWorld = dragWorldStartRef.current
+        const nextX = origin.x + (worldPoint.x - startWorld.x)
+        const nextZ = origin.z + (worldPoint.y - startWorld.y)
+
+        updateItemById(origin.id, (item) => ({
+          ...item,
+          x: nextX,
+          z: nextZ,
+        }))
+        redraw()
+        return
+      }
+
       panRef.current = { x: panStartRef.current.x + dx, y: panStartRef.current.y + dy }
       manualViewRef.current = true
       setFollowPlayer(false)
@@ -896,11 +1020,17 @@ export function NoochieverseMap2D({
       }
     }
     dragStartRef.current = null
+    dragModeRef.current = null
+    dragWorldStartRef.current = null
+    draggedItemStartRef.current = null
     setIsDragging(false)
   }
 
   const handlePointerLeave = () => {
     dragStartRef.current = null
+    dragModeRef.current = null
+    dragWorldStartRef.current = null
+    draggedItemStartRef.current = null
     setIsDragging(false)
     setHoveredKey(null)
   }
@@ -951,7 +1081,7 @@ export function NoochieverseMap2D({
           display: 'block',
           width: '100%',
           height: '100%',
-          cursor: isDragging ? 'grabbing' : 'grab',
+          cursor: placementPresetId ? 'copy' : isDragging ? 'grabbing' : 'grab',
           outline: 'none',
         }}
       />
@@ -1084,11 +1214,64 @@ export function NoochieverseMap2D({
               </Stack>
             </Box>
 
+            {placementLibrary.length > 0 && (
+              <Box sx={{
+                bgcolor: 'rgba(255,255,255,0.92)',
+                border: '1px solid rgba(0,0,0,0.1)',
+                borderRadius: 2,
+                backdropFilter: 'blur(16px)',
+                boxShadow: '0 8px 26px rgba(0,0,0,0.08)',
+                px: 1,
+                py: 0.8,
+                maxWidth: 330,
+              }}>
+                <Stack spacing={0.55}>
+                  <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase', fontSize: '0.56rem', color: 'rgba(17,17,17,0.55)' }}>
+                    Place models in 2D → sync to 3D
+                  </Typography>
+                  <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                    {placementLibrary.map((preset) => (
+                      <Chip
+                        key={preset.id}
+                        size="small"
+                        label={preset.label}
+                        onClick={() => setPlacementPresetId((current) => current === preset.id ? null : preset.id)}
+                        sx={{
+                          height: 22,
+                          fontSize: '0.6rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          bgcolor: placementPresetId === preset.id ? '#111' : 'rgba(0,0,0,0.06)',
+                          color: placementPresetId === preset.id ? '#fff' : '#444',
+                        }}
+                      />
+                    ))}
+                    {placementPresetId && (
+                      <Chip
+                        size="small"
+                        label="Cancel place"
+                        onClick={() => setPlacementPresetId(null)}
+                        sx={{
+                          height: 22,
+                          fontSize: '0.6rem',
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                          bgcolor: '#d32f2f',
+                          color: '#fff',
+                        }}
+                      />
+                    )}
+                  </Stack>
+                </Stack>
+              </Box>
+            )}
+
             <Tooltip title="Fit map to world" placement="left">
               <IconButton
                 onClick={() => {
                   setFollowPlayer(false)
                   setSelectedKey(null)
+                  setPlacementPresetId(null)
                   onHotspotSelect?.(null)
                   fitToWorld()
                   redraw()
@@ -1127,14 +1310,16 @@ export function NoochieverseMap2D({
               </Typography>
             </Stack>
             <Typography variant="caption" sx={{ fontSize: '0.64rem', color: 'rgba(17,17,17,0.62)', lineHeight: 1.5 }}>
-              Drag to pan · Scroll to zoom · Click hotspots or linked buildings to sync the 3D detail panel.
+              {placementPresetId
+                ? `Click anywhere to place ${placementPresetById[placementPresetId]?.label ?? 'the selected asset'} in both 2D and 3D.`
+                : 'Drag selected items to move them · Scroll to zoom · Click hotspots or linked buildings to sync the 3D detail panel.'}
             </Typography>
           </Stack>
         </Box>
       </Box>
 
       {inspectTarget && (
-        <Box sx={{ position: 'absolute', left: 14, bottom: 14, zIndex: 5, maxWidth: 360, pointerEvents: 'none' }}>
+        <Box sx={{ position: 'absolute', left: 14, bottom: 14, zIndex: 5, maxWidth: 360, pointerEvents: 'auto' }}>
           <Box sx={{
             bgcolor: 'rgba(17,17,17,0.9)',
             color: '#fff',
@@ -1200,6 +1385,72 @@ export function NoochieverseMap2D({
                   <Chip size="small" label={`z ${inspectTarget.data.z.toFixed(1)}`} sx={{ height: 20, fontSize: '0.58rem', bgcolor: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 800 }} />
                   <Chip size="small" label={`${inspectTarget.data.footprint.width.toFixed(1)} × ${inspectTarget.data.footprint.height.toFixed(1)}`} sx={{ height: 20, fontSize: '0.58rem', bgcolor: 'rgba(255,255,255,0.08)', color: '#fff', fontWeight: 800 }} />
                 </Stack>
+              )}
+
+              {selectedItem && inspectTarget.kind === 'item' && selectedItem.id === inspectTarget.data.id && onItemsChange && (
+                <>
+                  <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+                  <Stack spacing={0.7}>
+                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.55)', fontSize: '0.58rem', fontWeight: 900, letterSpacing: 1, textTransform: 'uppercase' }}>
+                      Edit selected model
+                    </Typography>
+                    <Stack direction="row" spacing={0.6} flexWrap="wrap" useFlexGap>
+                      <Chip
+                        size="small"
+                        label="Rotate -15°"
+                        onClick={() => updateItemById(selectedItem.id, (item) => ({ ...item, rotation: item.rotation - Math.PI / 12 }))}
+                        sx={{ height: 22, fontSize: '0.58rem', fontWeight: 800, cursor: 'pointer', bgcolor: 'rgba(255,255,255,0.08)', color: '#fff' }}
+                      />
+                      <Chip
+                        size="small"
+                        label="Rotate +15°"
+                        onClick={() => updateItemById(selectedItem.id, (item) => ({ ...item, rotation: item.rotation + Math.PI / 12 }))}
+                        sx={{ height: 22, fontSize: '0.58rem', fontWeight: 800, cursor: 'pointer', bgcolor: 'rgba(255,255,255,0.08)', color: '#fff' }}
+                      />
+                      <Chip
+                        size="small"
+                        label="Scale -10%"
+                        onClick={() => updateItemById(selectedItem.id, (item) => {
+                          const factor = 0.9
+                          return {
+                            ...item,
+                            size: Math.max(0.3, item.size * factor),
+                            footprint: { width: item.footprint.width * factor, height: item.footprint.height * factor },
+                            colliderRadius: item.colliderRadius ? item.colliderRadius * factor : item.colliderRadius,
+                          }
+                        })}
+                        sx={{ height: 22, fontSize: '0.58rem', fontWeight: 800, cursor: 'pointer', bgcolor: 'rgba(255,255,255,0.08)', color: '#fff' }}
+                      />
+                      <Chip
+                        size="small"
+                        label="Scale +10%"
+                        onClick={() => updateItemById(selectedItem.id, (item) => {
+                          const factor = 1.1
+                          return {
+                            ...item,
+                            size: Math.min(40, item.size * factor),
+                            footprint: { width: item.footprint.width * factor, height: item.footprint.height * factor },
+                            colliderRadius: item.colliderRadius ? item.colliderRadius * factor : item.colliderRadius,
+                          }
+                        })}
+                        sx={{ height: 22, fontSize: '0.58rem', fontWeight: 800, cursor: 'pointer', bgcolor: 'rgba(255,255,255,0.08)', color: '#fff' }}
+                      />
+                      <Chip
+                        size="small"
+                        label="Delete"
+                        onClick={() => {
+                          applyItemsChange(world.items.filter((item) => item.id !== selectedItem.id))
+                          setSelectedKey(null)
+                          if (selectedItem.hotspotId) onHotspotSelect?.(null)
+                        }}
+                        sx={{ height: 22, fontSize: '0.58rem', fontWeight: 900, cursor: 'pointer', bgcolor: '#d32f2f', color: '#fff' }}
+                      />
+                    </Stack>
+                    <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.62)', fontSize: '0.64rem', lineHeight: 1.45 }}>
+                      Drag this model on the map to move it. Rotation and scale update the synced 3D model too.
+                    </Typography>
+                  </Stack>
+                </>
               )}
             </Stack>
           </Box>
