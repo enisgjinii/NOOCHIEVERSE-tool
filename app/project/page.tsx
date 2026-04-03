@@ -15,6 +15,8 @@ import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
 import TuneRoundedIcon from '@mui/icons-material/TuneRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
+import VerticalSplitRoundedIcon from '@mui/icons-material/VerticalSplitRounded'
+import { NoochieverseMap2D } from '@/components/noochieverse-map-2d'
 
 /* ── Constants ──────────────────────────────── */
 
@@ -570,6 +572,289 @@ const EXPLORATION_HOTSPOTS: HotspotDef[] = [
 ]
 
 const HOTSPOT_BY_ID = Object.fromEntries(EXPLORATION_HOTSPOTS.map((hotspot) => [hotspot.id, hotspot])) as Record<HotspotId, HotspotDef>
+
+const PLANNER_DISTRICTS = [
+  {
+    id: 'base',
+    label: 'Starter Camp',
+    subtitle: 'Original hub district',
+    centerX: 0,
+    centerZ: 0,
+    width: 36,
+    height: 30,
+    accent: '#f4d79d',
+  },
+  {
+    id: 'connector-west',
+    label: 'Trail Link',
+    subtitle: 'Connector corridor',
+    centerX: 20,
+    centerZ: 0.5,
+    width: 16,
+    height: 24,
+    accent: '#e6ddbc',
+  },
+  {
+    id: 'second',
+    label: 'Commons District',
+    subtitle: 'Second exploration zone',
+    centerX: 34,
+    centerZ: -1.5,
+    width: 36,
+    height: 30,
+    accent: '#dbe9ff',
+  },
+  {
+    id: 'connector-east',
+    label: 'Bazaar Link',
+    subtitle: 'Eastern connector',
+    centerX: 48,
+    centerZ: 0.5,
+    width: 16,
+    height: 24,
+    accent: '#f2e2c7',
+  },
+  {
+    id: 'third',
+    label: 'Bazaar District',
+    subtitle: 'Far-east expansion',
+    centerX: 68,
+    centerZ: 2.4,
+    width: 36,
+    height: 30,
+    accent: '#ffe1cb',
+  },
+  {
+    id: 'upper-grove',
+    label: 'Upper Grove',
+    subtitle: 'Northern forest branch',
+    centerX: 18,
+    centerZ: 18.5,
+    width: 32,
+    height: 24,
+    accent: '#d8f0df',
+  },
+] as const
+
+function formatPlannerAssetLabel(url: string) {
+  const raw = decodeURIComponent(url.split('/').pop() ?? 'Asset').replace(/\.glb$/i, '')
+  return raw
+    .replace(/[-_]/g, ' ')
+    .replace(/\(\d+\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function plannerCategoryForLabel(label: string) {
+  const normalized = label.toLowerCase()
+
+  if (normalized.includes('donut world') || normalized.includes('campfire')) return 'landmark' as const
+  if (normalized.includes('truck')) return 'vehicle' as const
+  if (
+    normalized.includes('cabin')
+    || normalized.includes('tree house')
+    || normalized.includes('tent')
+    || normalized.includes('bar')
+    || normalized.includes('vending')
+  ) return 'structure' as const
+  if (normalized.includes('rock')) return 'prop' as const
+  if (
+    normalized.includes('tree')
+    || normalized.includes('pine')
+    || normalized.includes('birch')
+    || normalized.includes('maple')
+    || normalized.includes('palm')
+    || normalized.includes('bush')
+    || normalized.includes('flower')
+    || normalized.includes('grass')
+    || normalized.includes('clover')
+    || normalized.includes('plant')
+    || normalized.includes('succulent')
+    || normalized.includes('seed')
+    || normalized.includes('carrot')
+    || normalized.includes('beet')
+    || normalized.includes('radish')
+    || normalized.includes('turnip')
+  ) return 'nature' as const
+  return 'prop' as const
+}
+
+function plannerAccentForLabel(label: string, category: ReturnType<typeof plannerCategoryForLabel>) {
+  const normalized = label.toLowerCase()
+
+  if (category === 'landmark') return normalized.includes('campfire') ? '#f5b74a' : '#b58cff'
+  if (category === 'vehicle') return '#8da3bb'
+  if (category === 'nature') return '#7fbe88'
+  if (category === 'prop') return '#c79c63'
+  if (normalized.includes('cabin')) return '#8bc6ff'
+  if (normalized.includes('tree house')) return '#8fe3b0'
+  if (normalized.includes('bar')) return '#f28bb3'
+  if (normalized.includes('tent')) return '#f3c65c'
+  if (normalized.includes('vending')) return '#a9b4c8'
+  return '#a7b0d2'
+}
+
+function plannerFootprintForLabel(label: string, size: number, category: ReturnType<typeof plannerCategoryForLabel>) {
+  const normalized = label.toLowerCase()
+
+  if (normalized.includes('tree house')) return { width: 6.6, height: 6.2 }
+  if (normalized.includes('cabin')) return { width: 6.1, height: 4.8 }
+  if (normalized.includes('tent')) return { width: 3.2, height: 2.6 }
+  if (normalized.includes('bar')) return { width: 7.4, height: 5.2 }
+  if (normalized.includes('vending')) return { width: 2.2, height: 1.4 }
+  if (normalized.includes('open truck')) return { width: 5.8, height: 2.4 }
+  if (normalized.includes('truck armored')) return { width: 6.4, height: 2.6 }
+  if (normalized.includes('campfire')) return { width: 2.4, height: 2.4 }
+  if (category === 'structure') return { width: Math.max(3.2, size * 1.45), height: Math.max(2.8, size * 1.15) }
+  if (category === 'vehicle') return { width: Math.max(4.2, size * 1.7), height: Math.max(2.1, size * 0.72) }
+  if (category === 'landmark') return { width: Math.max(5.8, size * 1.5), height: Math.max(5.8, size * 1.5) }
+  return { width: Math.max(1.4, size * 0.9), height: Math.max(1.4, size * 0.9) }
+}
+
+function plannerDescriptionForLabel(label: string, category: ReturnType<typeof plannerCategoryForLabel>) {
+  if (category === 'landmark' && label.toLowerCase().includes('campfire')) {
+    return 'Central campfire landmark placed on the exact world position used by the 3D scene.'
+  }
+  if (category === 'landmark') {
+    return 'Far-horizon landmark visible from the 3D world and mirrored here on the 2D map.'
+  }
+  if (category === 'structure') {
+    return `${label} placed from the real 3D scene layout, shown here as a top-down footprint.`
+  }
+  if (category === 'vehicle') {
+    return `${label} mirrored from the scene as a vehicle footprint on the 2D overview.`
+  }
+  if (category === 'nature') {
+    return `${label} vegetation cluster or garden prop drawn from the actual world coordinates.`
+  }
+  return `${label} environmental prop placed at the same position as the 3D world asset.`
+}
+
+function plannerImportanceForCategory(category: ReturnType<typeof plannerCategoryForLabel>) {
+  if (category === 'landmark') return 5
+  if (category === 'structure' || category === 'vehicle') return 4
+  if (category === 'prop') return 2
+  return 1
+}
+
+function plannerDistance2D(x1: number, z1: number, x2: number, z2: number) {
+  return Math.hypot(x2 - x1, z2 - z1)
+}
+
+const NOOCHIEVERSE_2D_WORLD = (() => {
+  const assetItems = SCENE_ASSETS
+    .filter((asset) => asset.kind !== 'cloud')
+    .map((asset, index) => {
+      const label = formatPlannerAssetLabel(asset.url)
+      const category = plannerCategoryForLabel(label)
+      return {
+        id: `asset-${index}`,
+        label,
+        category,
+        x: asset.pos[0],
+        z: asset.pos[2],
+        rotation: asset.rot ?? 0,
+        size: asset.size,
+        accent: plannerAccentForLabel(label, category),
+        description: plannerDescriptionForLabel(label, category),
+        importance: plannerImportanceForCategory(category),
+        footprint: plannerFootprintForLabel(label, asset.size, category),
+      }
+    })
+
+  const itemHotspotLinks = new Map<string, HotspotId>()
+
+  EXPLORATION_HOTSPOTS.forEach((hotspot) => {
+    const candidates = assetItems
+      .filter((item) => plannerDistance2D(item.x, item.z, hotspot.position[0], hotspot.position[2]) <= Math.max(hotspot.radius + 2.2, 5.2))
+      .sort((a, b) => {
+        const importanceDelta = b.importance - a.importance
+        if (importanceDelta !== 0) return importanceDelta
+        return plannerDistance2D(a.x, a.z, hotspot.position[0], hotspot.position[2]) - plannerDistance2D(b.x, b.z, hotspot.position[0], hotspot.position[2])
+      })
+
+    if (candidates[0]) {
+      itemHotspotLinks.set(candidates[0].id, hotspot.id)
+    }
+  })
+
+  const distantLandmarks = [
+    {
+      id: 'donut-landmark-1',
+      label: 'Donut World Vista',
+      category: 'landmark' as const,
+      x: DONUT_WORLD_LANDMARK_POSITION[0],
+      z: DONUT_WORLD_LANDMARK_POSITION[2],
+      rotation: 0.16,
+      size: 8.2,
+      accent: '#b58cff',
+      description: 'Primary floating donut-world landmark visible across the horizon line of the 3D scene.',
+      importance: 5,
+      footprint: { width: 8.6, height: 8.6 },
+    },
+    {
+      id: 'donut-landmark-2',
+      label: 'Donut World Vista II',
+      category: 'landmark' as const,
+      x: SECOND_DONUT_WORLD_LANDMARK_POSITION[0],
+      z: SECOND_DONUT_WORLD_LANDMARK_POSITION[2],
+      rotation: -0.22,
+      size: 7.1,
+      accent: '#b58cff',
+      description: 'Second horizon landmark anchoring the middle-right districts from a distance.',
+      importance: 5,
+      footprint: { width: 7.8, height: 7.8 },
+    },
+    {
+      id: 'donut-landmark-3',
+      label: 'Donut World Vista III',
+      category: 'landmark' as const,
+      x: THIRD_DONUT_WORLD_LANDMARK_POSITION[0],
+      z: THIRD_DONUT_WORLD_LANDMARK_POSITION[2],
+      rotation: 0.28,
+      size: 6.6,
+      accent: '#b58cff',
+      description: 'Third distant landmark reinforcing the far-east skyline in the expanded world.',
+      importance: 5,
+      footprint: { width: 7.2, height: 7.2 },
+    },
+  ]
+
+  const items = [
+    ...assetItems.map((item) => ({
+      ...item,
+      hotspotId: itemHotspotLinks.get(item.id),
+    })),
+    ...distantLandmarks,
+  ]
+  const plottedPoints = [
+    ...items.map((item) => ({ x: item.x, z: item.z, padding: Math.max(item.footprint.width, item.footprint.height) + 4 })),
+    ...EXPLORATION_HOTSPOTS.map((hotspot) => ({ x: hotspot.position[0], z: hotspot.position[2], padding: hotspot.radius + 4 })),
+  ]
+
+  const bounds = {
+    minX: Math.min(-WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x - point.padding)),
+    maxX: Math.max(WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x + point.padding)),
+    minZ: Math.min(-WORLD_LIMIT_Z - 4, ...plottedPoints.map((point) => point.z - point.padding)),
+    maxZ: Math.max(WORLD_LIMIT_Z, ...plottedPoints.map((point) => point.z + point.padding)),
+  }
+
+  return {
+    bounds,
+    districts: PLANNER_DISTRICTS.map((district) => ({ ...district })),
+    items,
+    hotspots: EXPLORATION_HOTSPOTS.map((hotspot) => ({
+      id: hotspot.id,
+      title: hotspot.title,
+      badge: hotspot.badge,
+      description: hotspot.description,
+      x: hotspot.position[0],
+      z: hotspot.position[2],
+      radius: hotspot.radius,
+      accent: hotspot.accent,
+    })),
+  }
+})()
 
 function isInteractiveTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -1691,6 +1976,7 @@ export default function ProjectPage() {
   const [introProgress, setIntroProgress] = useState(INTRO_ENABLED ? 0 : 1)
   const [activeHotspotId, setActiveHotspotId] = useState<HotspotId | null>(null)
   const [selectedHotspotId, setSelectedHotspotId] = useState<HotspotId | null>(null)
+  const [splitLayout, setSplitLayout]               = useState(false)
   const lastIntroProgressRef = useRef(INTRO_ENABLED ? 0 : 1)
   const activeHotspotRef = useRef<HotspotId | null>(null)
   const playerRef = useRef<THREE.Group>(null)
@@ -1704,6 +1990,9 @@ export default function ProjectPage() {
   }, [])
   const handleHotspotChange = useCallback((hotspotId: HotspotId | null) => {
     setActiveHotspotId(hotspotId)
+  }, [])
+  const handleMapHotspotSelect = useCallback((hotspotId: string | null) => {
+    setSelectedHotspotId((hotspotId as HotspotId | null) ?? null)
   }, [])
   const nightMode = false
   const activeHotspot = activeHotspotId ? HOTSPOT_BY_ID[activeHotspotId] : null
@@ -1738,7 +2027,23 @@ export default function ProjectPage() {
   }, [introActive])
 
   return (
-    <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden', bgcolor: bgStyle }}>
+    <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden', bgcolor: bgStyle, display: 'flex' }}>
+
+      {/* ── 2D Floor Planner (left panel in split mode) ── */}
+      {splitLayout && (
+        <Box sx={{ position: 'relative', width: '50%', height: '100%', flexShrink: 0, borderRight: '2px solid rgba(0,0,0,0.12)', zIndex: 0 }}>
+          <NoochieverseMap2D
+            world={NOOCHIEVERSE_2D_WORLD}
+            activeHotspotId={activeHotspotId}
+            selectedHotspotId={selectedHotspotId}
+            playerRef={playerRef}
+            onHotspotSelect={handleMapHotspotSelect}
+          />
+        </Box>
+      )}
+
+      {/* ── 3D World view (right half or full screen) ── */}
+      <Box sx={{ position: 'relative', flex: 1, height: '100%', minWidth: 0 }}>
 
       <Canvas
         dpr={[1, 1.5]}
@@ -1813,6 +2118,24 @@ export default function ProjectPage() {
 
       {/* ── Top-right: controls ── */}
       <Stack direction="row" spacing={1} sx={{ position: 'absolute', top: 20, right: 20, zIndex: 12 }} alignItems="flex-start">
+        {/* Layout toggle: split 2D | 3D */}
+        <Tooltip title={splitLayout ? 'Exit split view' : 'Split view: 2D left · 3D right'} placement="bottom">
+          <IconButton
+            onClick={() => setSplitLayout(v => !v)}
+            sx={{
+              bgcolor: splitLayout ? '#111' : 'rgba(255,255,255,0.88)',
+              border: '1px solid rgba(0,0,0,0.15)',
+              color: splitLayout ? '#fff' : '#111',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              borderRadius: 1.5,
+              '&:hover': { bgcolor: splitLayout ? '#333' : '#fff' },
+            }}
+          >
+            <VerticalSplitRoundedIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+
         {/* Ink controls toggle */}
         <Tooltip title="Ink Controls" placement="bottom">
           <IconButton
@@ -1974,6 +2297,7 @@ export default function ProjectPage() {
         </Box>
       )}
 
+      </Box> {/* ── end 3D World view ── */}
     </Box>
   )
 }
