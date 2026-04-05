@@ -17,6 +17,8 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import ExploreRoundedIcon from '@mui/icons-material/ExploreRounded'
 import SaveAltRoundedIcon from '@mui/icons-material/SaveAltRounded'
 import VerticalSplitRoundedIcon from '@mui/icons-material/VerticalSplitRounded'
+import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded'
+import DirectionsWalkRoundedIcon from '@mui/icons-material/DirectionsWalkRounded'
 import {
   NoochieverseMap2D,
   type PlannerMapCategory,
@@ -32,16 +34,8 @@ const BASE = '/POSSIBLE%203D%20ASSETS%20NOOCHIEVERSE'
 const DONUT_WORLD_URL = `${BASE}/Donut%20World%203D%20Model.glb`
 const PLAYER_MODEL_URL = `${BASE}/Smiley%20Cartoon%20Character%203D%20Model.glb`
 const GROUND_Y = -1.2
-const INTRO_DURATION = 12.4
-const INTRO_WORLD_OVERVIEW_CAMERA = new THREE.Vector3(-18, 12.5, 34)
-const INTRO_WORLD_OVERVIEW_TARGET = new THREE.Vector3(0, GROUND_Y + 1.0, 0)
-const INTRO_WORLD_CORNER_CAMERA = new THREE.Vector3(13.8, 6.2, 18.8)
-const INTRO_WORLD_CORNER_TARGET = new THREE.Vector3(0, GROUND_Y + 1.0, 0)
-const INTRO_FARM_REVEAL_CAMERA = new THREE.Vector3(16.8, 9.1, 22.8)
-const INTRO_FARM_REVEAL_TARGET = new THREE.Vector3(0, GROUND_Y + 0.7, 0)
-const INTRO_END_CAMERA = new THREE.Vector3(14, 8.4, 19)
-const INTRO_END_TARGET = new THREE.Vector3(0, 0.2, 0)
-const INTRO_ENABLED = false
+const INTRO_DURATION = 10
+const INTRO_ENABLED = true
 const FARM_ASSET_SCALE_MULTIPLIER = 1.12
 const PLAYER_START_POSITION: [number, number, number] = [0, GROUND_Y, 10.5]
 const PLAYER_MODEL_HEIGHT = 1.86
@@ -54,21 +48,22 @@ const FOLLOW_CAMERA_HEIGHT = 4.2
 const FOLLOW_CAMERA_DISTANCE = 8.8
 const FOLLOW_CAMERA_SIDE_OFFSET = 1.15
 const FOLLOW_CAMERA_LOOK_HEIGHT = 1.45
-const WORLD_LIMIT_X = 94
-const WORLD_LIMIT_Z = 34
+const WORLD_LIMIT_X = 138
+const WORLD_LIMIT_Z_NORTH = 52
+const WORLD_LIMIT_Z_SOUTH = 38
 const SECOND_DISTRICT_OFFSET: [number, number, number] = [34, 0, -1.5]
 const THIRD_DISTRICT_OFFSET: [number, number, number] = [68, 0, 2.4]
 const UPPER_GROVE_OFFSET: [number, number, number] = [18, 0, 18.5]
-const DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [18, GROUND_Y + 6.1, -33]
-const SECOND_DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [54, GROUND_Y + 5.6, -36]
-const THIRD_DONUT_WORLD_LANDMARK_POSITION: [number, number, number] = [82, GROUND_Y + 5.2, -30]
+const FOURTH_DISTRICT_OFFSET: [number, number, number] = [102, 0, 1.8]
+const SOUTH_BEACH_OFFSET: [number, number, number] = [18, 0, -24]
+const DEEP_FOREST_OFFSET: [number, number, number] = [18, 0, 38]
 const LAYOUT_EXPORT_KIND = 'noochieverse-layout'
 const LAYOUT_EXPORT_VERSION = 1
 const LAYOUT_DRAFT_STORAGE_KEY = 'noochieverse:layout-draft:v1'
 
 type MovementKey = 'w' | 'a' | 's' | 'd' | 'arrowup' | 'arrowleft' | 'arrowdown' | 'arrowright' | 'shift'
 type MovementState = Record<MovementKey, boolean>
-type HotspotId = 'campfire' | 'cabin' | 'tree-house' | 'bar' | 'commons' | 'garage' | 'orchard' | 'lookout' | 'bazaar' | 'meadow' | 'watchtower' | 'grove'
+type HotspotId = 'campfire' | 'cabin' | 'tree-house' | 'bar' | 'commons' | 'garage' | 'orchard' | 'lookout' | 'bazaar' | 'meadow' | 'watchtower' | 'grove' | 'shore' | 'tideline' | 'forest-camp' | 'deep-pines' | 'east-market' | 'east-ridge'
 
 const EMPTY_MOVEMENT_STATE: MovementState = {
   w: false,
@@ -328,6 +323,109 @@ const UPPER_GROVE_ASSETS: AssetDef[] = [
   { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: offsetTuple([8.1, 7.8, -6.6], UPPER_GROVE_OFFSET), size: 4.1, kind: 'cloud', rot: -0.12 },
 ]
 
+const QUATERNARY_PRIMARY_ASSETS = PRIMARY_SCENE_ASSETS.map((asset) => (
+  offsetAsset(asset, FOURTH_DISTRICT_OFFSET, {
+    rotationOffset: asset.kind === 'cloud' ? -0.18 : 0.31,
+    sizeMultiplier: asset.kind === 'cloud' ? 1.22 : 1.08,
+  })
+))
+
+const QUATERNARY_DETAIL_ASSETS = DETAIL_ASSETS.map((asset) => (
+  offsetAsset(asset, FOURTH_DISTRICT_OFFSET, {
+    rotationOffset: asset.kind === 'cloud' ? 0.08 : -0.27,
+    sizeMultiplier: asset.kind === 'cloud' ? 1.12 : 1.06,
+  })
+))
+
+const DEEP_EAST_CONNECTOR_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Trees.glb`,           pos: [83.0, GROUND_Y, 10.5], size: 4.8, rot: 0.3 },
+  { url: `${BASE}/Trees.glb`,           pos: [85.4, GROUND_Y, -9.8], size: 4.6, rot: -0.22 },
+  { url: `${BASE}/Bushes.glb`,          pos: [80.2, GROUND_Y,  4.1], size: 1.14, rot: 0.5 },
+  { url: `${BASE}/Flower%20Bushes.glb`, pos: [88.1, GROUND_Y, -3.2], size: 1.0,  rot: -0.7 },
+  { url: `${BASE}/Rocks.glb`,           pos: [82.6, GROUND_Y,  6.0], size: 0.84, rot: 1.1 },
+  { url: `${BASE}/Flowers.glb`,         pos: [86.4, GROUND_Y,  2.4], size: 0.44, rot: 0.9 },
+  { url: `${BASE}/Grass.glb`,           pos: [81.5, GROUND_Y, -2.6], size: 0.62, rot: 0.4 },
+  { url: `${BASE}/Grass2.glb`,          pos: [89.0, GROUND_Y,  4.8], size: 0.7,  rot: -0.3 },
+  { url: `${BASE}/Cloud.glb`,           pos: [84.0, 7.0, -1.8], size: 2.6, kind: 'cloud', rot: 0.25 },
+  { url: `${BASE}/Cloud.glb`,           pos: [87.5, 6.5,  3.6], size: 2.3, kind: 'cloud', rot: -0.18 },
+]
+
+const SOUTH_BEACH_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Campfire.glb`,        pos: offsetTuple([ 0,    GROUND_Y,  0   ], SOUTH_BEACH_OFFSET), size: 0.82 },
+  { url: `${BASE}/Tent%20(1).glb`,      pos: offsetTuple([ 3.2,  GROUND_Y, -3.0 ], SOUTH_BEACH_OFFSET), size: 1.8,  rot:  0.6 },
+  { url: `${BASE}/Tent%20(2).glb`,      pos: offsetTuple([ 6.0,  GROUND_Y, -1.8 ], SOUTH_BEACH_OFFSET), size: 1.7,  rot: -0.5 },
+  { url: `${BASE}/Tent%20(1).glb`,      pos: offsetTuple([-5.4,  GROUND_Y,  2.2 ], SOUTH_BEACH_OFFSET), size: 1.65, rot:  1.2 },
+  { url: `${BASE}/Vending%20Macine.glb`,pos: offsetTuple([ 9.6,  GROUND_Y,  0.8 ], SOUTH_BEACH_OFFSET), size: 1.2,  rot: -0.6 },
+  { url: `${BASE}/Palm%20Trees.glb`,    pos: offsetTuple([-8.4,  GROUND_Y, -6.2 ], SOUTH_BEACH_OFFSET), size: 5.4,  rot:  0.3 },
+  { url: `${BASE}/Palm%20Trees.glb`,    pos: offsetTuple([ 12.0, GROUND_Y, -5.0 ], SOUTH_BEACH_OFFSET), size: 4.9,  rot: -0.4 },
+  { url: `${BASE}/Palm%20Trees.glb`,    pos: offsetTuple([-14.6, GROUND_Y,  0.8 ], SOUTH_BEACH_OFFSET), size: 4.6,  rot:  0.85 },
+  { url: `${BASE}/Dead%20Trees.glb`,    pos: offsetTuple([-14.2, GROUND_Y,  6.0 ], SOUTH_BEACH_OFFSET), size: 4.2,  rot:  0.7 },
+  { url: `${BASE}/Dead%20Trees-F5I0Q7TwO5.glb`, pos: offsetTuple([14.4, GROUND_Y, 7.5], SOUTH_BEACH_OFFSET), size: 3.8, rot: -0.6 },
+  { url: `${BASE}/Tree%20(6).glb`,      pos: offsetTuple([ 4.8,  GROUND_Y, -9.4 ], SOUTH_BEACH_OFFSET), size: 3.4,  rot:  0.15 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([ 2.2,  GROUND_Y, -1.8 ], SOUTH_BEACH_OFFSET), size: 1.1,  rot:  0.5 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([-4.0,  GROUND_Y, -3.2 ], SOUTH_BEACH_OFFSET), size: 0.9,  rot:  1.8 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([ 8.6,  GROUND_Y,  4.8 ], SOUTH_BEACH_OFFSET), size: 0.75, rot: -0.3 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([-11.0, GROUND_Y, -2.6 ], SOUTH_BEACH_OFFSET), size: 1.3,  rot:  1.0 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([  1.0, GROUND_Y,  6.4 ], SOUTH_BEACH_OFFSET), size: 0.65, rot:  0.2 },
+  { url: `${BASE}/Flowers.glb`,         pos: offsetTuple([-2.6,  GROUND_Y,  3.8 ], SOUTH_BEACH_OFFSET), size: 0.52, rot:  1.0 },
+  { url: `${BASE}/Flowers.glb`,         pos: offsetTuple([ 5.4,  GROUND_Y,  4.2 ], SOUTH_BEACH_OFFSET), size: 0.48, rot:  0.4 },
+  { url: `${BASE}/generic%20flower%203.glb`, pos: offsetTuple([-3.8, GROUND_Y, 5.0], SOUTH_BEACH_OFFSET), size: 0.56, rot: 0.8 },
+  { url: `${BASE}/Grass.glb`,           pos: offsetTuple([ 1.8,  GROUND_Y,  5.5 ], SOUTH_BEACH_OFFSET), size: 0.68, rot:  0.6 },
+  { url: `${BASE}/Grass2.glb`,          pos: offsetTuple([-3.2,  GROUND_Y,  5.0 ], SOUTH_BEACH_OFFSET), size: 0.74, rot: -0.4 },
+  { url: `${BASE}/Clover.glb`,          pos: offsetTuple([ 0.6,  GROUND_Y,  3.4 ], SOUTH_BEACH_OFFSET), size: 0.34, rot:  0.7 },
+  { url: `${BASE}/Bushes.glb`,          pos: offsetTuple([-6.0,  GROUND_Y,  1.2 ], SOUTH_BEACH_OFFSET), size: 1.3,  rot:  0.9 },
+  { url: `${BASE}/Green%20Succulent.glb`, pos: offsetTuple([7.2, GROUND_Y, 3.0], SOUTH_BEACH_OFFSET), size: 0.44, rot: 1.2 },
+  { url: `${BASE}/Small%20Plant.glb`,   pos: offsetTuple([-1.8,  GROUND_Y, -1.6 ], SOUTH_BEACH_OFFSET), size: 0.42, rot:  0.3 },
+  { url: `${BASE}/Seed.glb`,            pos: offsetTuple([ 3.6,  GROUND_Y,  2.0 ], SOUTH_BEACH_OFFSET), size: 0.28, rot:  1.4 },
+  { url: `${BASE}/Cloud.glb`,           pos: offsetTuple([ 0.0,  5.6, -2.0 ], SOUTH_BEACH_OFFSET), size: 3.4, kind: 'cloud', rot:  0.15 },
+  { url: `${BASE}/Cumulus%20Clouds%205.glb`, pos: offsetTuple([-7.5, 6.8, -5.5], SOUTH_BEACH_OFFSET), size: 4.4, kind: 'cloud', rot: -0.3 },
+  { url: `${BASE}/Cloud.glb`,           pos: offsetTuple([10.2,  6.2,  3.0 ], SOUTH_BEACH_OFFSET), size: 2.6, kind: 'cloud', rot:  0.55 },
+]
+
+const NORTH_GROVE_CONNECTOR_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Pine%20Trees.glb`,    pos: [18.4, GROUND_Y, 28.5], size: 5.6, rot: 0.18 },
+  { url: `${BASE}/Pine%20Trees.glb`,    pos: [15.6, GROUND_Y, 31.8], size: 5.0, rot: -0.25 },
+  { url: `${BASE}/Birch%20Trees.glb`,   pos: [21.8, GROUND_Y, 30.2], size: 4.4, rot: 0.4 },
+  { url: `${BASE}/Bushes.glb`,          pos: [16.2, GROUND_Y, 26.8], size: 1.2,  rot: 0.6 },
+  { url: `${BASE}/Bushes.glb`,          pos: [20.4, GROUND_Y, 33.4], size: 1.1,  rot: -0.4 },
+  { url: `${BASE}/Rocks.glb`,           pos: [17.8, GROUND_Y, 29.4], size: 0.78, rot: 1.0 },
+  { url: `${BASE}/Flowers.glb`,         pos: [19.2, GROUND_Y, 27.6], size: 0.46, rot: 0.5 },
+  { url: `${BASE}/Grass2.glb`,          pos: [22.6, GROUND_Y, 28.8], size: 0.66, rot: -0.3 },
+  { url: `${BASE}/Cloud.glb`,           pos: [18.0, 6.4, 30.0], size: 2.4, kind: 'cloud', rot: 0.3 },
+]
+
+const DEEP_FOREST_ASSETS: AssetDef[] = [
+  { url: `${BASE}/Cabin.glb`,           pos: offsetTuple([-10.9, GROUND_Y, -4.7 ], DEEP_FOREST_OFFSET), size: 4.0,  rot: -0.18 },
+  { url: `${BASE}/Campfire.glb`,        pos: offsetTuple([  0,   GROUND_Y,  0   ], DEEP_FOREST_OFFSET), size: 0.86 },
+  { url: `${BASE}/Tent%20(2).glb`,      pos: offsetTuple([  4.2, GROUND_Y, -2.8 ], DEEP_FOREST_OFFSET), size: 1.75, rot:  0.4 },
+  { url: `${BASE}/Pine%20Trees.glb`,    pos: offsetTuple([-12.0, GROUND_Y, -9.2 ], DEEP_FOREST_OFFSET), size: 6.8,  rot:  0.18 },
+  { url: `${BASE}/Pine%20Trees.glb`,    pos: offsetTuple([ 10.5, GROUND_Y,  7.0 ], DEEP_FOREST_OFFSET), size: 6.2,  rot: -0.32 },
+  { url: `${BASE}/Pine%20Trees.glb`,    pos: offsetTuple([  2.6, GROUND_Y, -12.4], DEEP_FOREST_OFFSET), size: 5.8,  rot:  0.55 },
+  { url: `${BASE}/Birch%20Trees.glb`,   pos: offsetTuple([ 12.4, GROUND_Y, -7.6 ], DEEP_FOREST_OFFSET), size: 5.1,  rot:  0.55 },
+  { url: `${BASE}/Maple%20Trees.glb`,   pos: offsetTuple([ -8.8, GROUND_Y,  3.2 ], DEEP_FOREST_OFFSET), size: 4.4,  rot: -0.28 },
+  { url: `${BASE}/Dead%20Trees.glb`,    pos: offsetTuple([-15.4, GROUND_Y,  7.8 ], DEEP_FOREST_OFFSET), size: 4.0,  rot:  0.9 },
+  { url: `${BASE}/Dead%20Trees-F5I0Q7TwO5.glb`, pos: offsetTuple([14.2, GROUND_Y, -11.4], DEEP_FOREST_OFFSET), size: 4.6, rot: -0.5 },
+  { url: `${BASE}/Pine.glb`,            pos: offsetTuple([-2.4,  GROUND_Y, -10.8], DEEP_FOREST_OFFSET), size: 3.4,  rot:  0.3 },
+  { url: `${BASE}/Pine%20(1).glb`,      pos: offsetTuple([ 6.8,  GROUND_Y, -10.0], DEEP_FOREST_OFFSET), size: 3.0,  rot: -0.45 },
+  { url: `${BASE}/Tree.glb`,            pos: offsetTuple([ 5.4,  GROUND_Y,  8.6 ], DEEP_FOREST_OFFSET), size: 2.8,  rot:  0.65 },
+  { url: `${BASE}/Bushes.glb`,          pos: offsetTuple([-4.6,  GROUND_Y, -0.4 ], DEEP_FOREST_OFFSET), size: 1.4,  rot:  0.7 },
+  { url: `${BASE}/Bushes.glb`,          pos: offsetTuple([ 6.2,  GROUND_Y,  3.2 ], DEEP_FOREST_OFFSET), size: 1.2,  rot: -0.5 },
+  { url: `${BASE}/Flower%20Bushes.glb`, pos: offsetTuple([-7.2,  GROUND_Y, -2.8 ], DEEP_FOREST_OFFSET), size: 1.0,  rot:  0.4 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([ 2.0,  GROUND_Y, -3.0 ], DEEP_FOREST_OFFSET), size: 1.0,  rot:  0.6 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([-3.4,  GROUND_Y, -2.5 ], DEEP_FOREST_OFFSET), size: 0.7,  rot:  1.4 },
+  { url: `${BASE}/Rocks.glb`,           pos: offsetTuple([  8.4, GROUND_Y, -4.8 ], DEEP_FOREST_OFFSET), size: 0.88, rot: -0.6 },
+  { url: `${BASE}/Flowers.glb`,         pos: offsetTuple([ 3.2,  GROUND_Y,  4.8 ], DEEP_FOREST_OFFSET), size: 0.5,  rot:  0.8 },
+  { url: `${BASE}/Grass2.glb`,          pos: offsetTuple([-2.8,  GROUND_Y,  5.6 ], DEEP_FOREST_OFFSET), size: 0.76, rot: -0.3 },
+  { url: `${BASE}/Grass.glb`,           pos: offsetTuple([  1.6, GROUND_Y,  6.8 ], DEEP_FOREST_OFFSET), size: 0.64, rot:  0.5 },
+  { url: `${BASE}/Small%20Plant.glb`,   pos: offsetTuple([ 1.4,  GROUND_Y, -2.2 ], DEEP_FOREST_OFFSET), size: 0.42, rot:  1.6 },
+  { url: `${BASE}/Clover.glb`,          pos: offsetTuple([-1.2,  GROUND_Y,  2.8 ], DEEP_FOREST_OFFSET), size: 0.3,  rot:  0.4 },
+  { url: `${BASE}/Carrot.glb`,          pos: offsetTuple([-9.6,  GROUND_Y,  9.2 ], DEEP_FOREST_OFFSET), size: 0.5,  rot:  0.35 },
+  { url: `${BASE}/Beet.glb`,            pos: offsetTuple([-8.4,  GROUND_Y, 10.0 ], DEEP_FOREST_OFFSET), size: 0.48, rot: -0.2 },
+  { url: `${BASE}/Cloud.glb`,           pos: offsetTuple([ 0.4,  6.6, -2.0 ], DEEP_FOREST_OFFSET), size: 2.8, kind: 'cloud', rot:  0.22 },
+  { url: `${BASE}/Cumulus%20Clouds%202.glb`, pos: offsetTuple([9.0, 7.8, -7.0], DEEP_FOREST_OFFSET), size: 4.6, kind: 'cloud', rot: -0.14 },
+  { url: `${BASE}/Cloud.glb`,           pos: offsetTuple([-8.5,  6.8,  5.4 ], DEEP_FOREST_OFFSET), size: 2.4, kind: 'cloud', rot:  0.58 },
+]
+
 const SCENE_ASSETS: AssetDef[] = [
   ...PRIMARY_SCENE_ASSETS,
   ...DETAIL_ASSETS,
@@ -337,12 +435,33 @@ const SCENE_ASSETS: AssetDef[] = [
   ...TERTIARY_PRIMARY_ASSETS,
   ...TERTIARY_DETAIL_ASSETS,
   ...EAST_CONNECTOR_ASSETS,
+  ...QUATERNARY_PRIMARY_ASSETS,
+  ...QUATERNARY_DETAIL_ASSETS,
+  ...DEEP_EAST_CONNECTOR_ASSETS,
   ...UPPER_GROVE_ASSETS,
+  ...NORTH_GROVE_CONNECTOR_ASSETS,
+  ...SOUTH_BEACH_ASSETS,
+  ...DEEP_FOREST_ASSETS,
 ]
-const PRIMARY_GROUND_ASSETS = [...PRIMARY_SCENE_ASSETS, ...SECONDARY_PRIMARY_ASSETS, ...TERTIARY_PRIMARY_ASSETS, ...CONNECTOR_ASSETS, ...EAST_CONNECTOR_ASSETS, ...UPPER_GROVE_ASSETS].filter((asset) => !asset.kind || asset.kind === 'ground')
-const DETAIL_GROUND_ASSETS = [...DETAIL_ASSETS, ...SECONDARY_DETAIL_ASSETS, ...TERTIARY_DETAIL_ASSETS].filter((asset) => !asset.kind || asset.kind === 'ground')
-const PRIMARY_CLOUD_ASSETS = [...PRIMARY_SCENE_ASSETS, ...SECONDARY_PRIMARY_ASSETS, ...TERTIARY_PRIMARY_ASSETS].filter((asset) => asset.kind === 'cloud')
-const DETAIL_CLOUD_ASSETS = [...DETAIL_ASSETS, ...SECONDARY_DETAIL_ASSETS, ...TERTIARY_DETAIL_ASSETS, ...CONNECTOR_ASSETS, ...EAST_CONNECTOR_ASSETS, ...UPPER_GROVE_ASSETS].filter((asset) => asset.kind === 'cloud')
+const PRIMARY_GROUND_ASSETS = [
+  ...PRIMARY_SCENE_ASSETS, ...SECONDARY_PRIMARY_ASSETS, ...TERTIARY_PRIMARY_ASSETS,
+  ...QUATERNARY_PRIMARY_ASSETS,
+  ...CONNECTOR_ASSETS, ...EAST_CONNECTOR_ASSETS, ...DEEP_EAST_CONNECTOR_ASSETS,
+  ...UPPER_GROVE_ASSETS, ...NORTH_GROVE_CONNECTOR_ASSETS,
+  ...SOUTH_BEACH_ASSETS, ...DEEP_FOREST_ASSETS,
+].filter((asset) => !asset.kind || asset.kind === 'ground')
+const DETAIL_GROUND_ASSETS = [
+  ...DETAIL_ASSETS, ...SECONDARY_DETAIL_ASSETS, ...TERTIARY_DETAIL_ASSETS, ...QUATERNARY_DETAIL_ASSETS,
+].filter((asset) => !asset.kind || asset.kind === 'ground')
+const PRIMARY_CLOUD_ASSETS = [
+  ...PRIMARY_SCENE_ASSETS, ...SECONDARY_PRIMARY_ASSETS, ...TERTIARY_PRIMARY_ASSETS, ...QUATERNARY_PRIMARY_ASSETS,
+].filter((asset) => asset.kind === 'cloud')
+const DETAIL_CLOUD_ASSETS = [
+  ...DETAIL_ASSETS, ...SECONDARY_DETAIL_ASSETS, ...TERTIARY_DETAIL_ASSETS, ...QUATERNARY_DETAIL_ASSETS,
+  ...CONNECTOR_ASSETS, ...EAST_CONNECTOR_ASSETS, ...DEEP_EAST_CONNECTOR_ASSETS,
+  ...UPPER_GROVE_ASSETS, ...NORTH_GROVE_CONNECTOR_ASSETS,
+  ...SOUTH_BEACH_ASSETS, ...DEEP_FOREST_ASSETS,
+].filter((asset) => asset.kind === 'cloud')
 
 /* ── Campfire light positions ───────────────── */
 const CAMPFIRE_POS = new THREE.Vector3(0, GROUND_Y + 0.3, 0)
@@ -390,13 +509,46 @@ const UPPER_GROVE_COLLIDERS: WorldCollider[] = [
   { position: offsetTuple([11.8, GROUND_Y, 8.4], UPPER_GROVE_OFFSET), radius: 1.78 },
 ]
 
+const DEEP_EAST_CONNECTOR_COLLIDERS: WorldCollider[] = [
+  { position: [83.0, GROUND_Y, 10.5], radius: 1.82 },
+  { position: [85.4, GROUND_Y, -9.8], radius: 1.76 },
+]
+
+const NORTH_GROVE_CONNECTOR_COLLIDERS: WorldCollider[] = [
+  { position: [18.4, GROUND_Y, 28.5], radius: 1.9 },
+  { position: [15.6, GROUND_Y, 31.8], radius: 1.7 },
+]
+
+const SOUTH_BEACH_COLLIDERS: WorldCollider[] = [
+  { position: offsetTuple([ 0,    GROUND_Y,  0   ], SOUTH_BEACH_OFFSET), radius: 1.02 },
+  { position: offsetTuple([ 3.2,  GROUND_Y, -3.0 ], SOUTH_BEACH_OFFSET), radius: 1.05 },
+  { position: offsetTuple([ 6.0,  GROUND_Y, -1.8 ], SOUTH_BEACH_OFFSET), radius: 1.05 },
+  { position: offsetTuple([-8.4,  GROUND_Y, -6.2 ], SOUTH_BEACH_OFFSET), radius: 1.9 },
+  { position: offsetTuple([12.0,  GROUND_Y, -5.0 ], SOUTH_BEACH_OFFSET), radius: 1.8 },
+  { position: offsetTuple([-14.6, GROUND_Y,  0.8 ], SOUTH_BEACH_OFFSET), radius: 1.7 },
+]
+
+const DEEP_FOREST_COLLIDERS: WorldCollider[] = [
+  { position: offsetTuple([-10.9, GROUND_Y, -4.7 ], DEEP_FOREST_OFFSET), radius: 1.86 },
+  { position: offsetTuple([  0,   GROUND_Y,  0   ], DEEP_FOREST_OFFSET), radius: 1.02 },
+  { position: offsetTuple([-12.0, GROUND_Y, -9.2 ], DEEP_FOREST_OFFSET), radius: 2.0 },
+  { position: offsetTuple([ 10.5, GROUND_Y,  7.0 ], DEEP_FOREST_OFFSET), radius: 1.9 },
+  { position: offsetTuple([ 12.4, GROUND_Y, -7.6 ], DEEP_FOREST_OFFSET), radius: 1.82 },
+  { position: offsetTuple([  2.6, GROUND_Y, -12.4], DEEP_FOREST_OFFSET), radius: 1.85 },
+]
+
 const WORLD_COLLIDERS: WorldCollider[] = [
   ...BASE_WORLD_COLLIDERS,
   ...BASE_WORLD_COLLIDERS.map((collider) => offsetCollider(collider, SECOND_DISTRICT_OFFSET, 1.02)),
   ...BASE_WORLD_COLLIDERS.map((collider) => offsetCollider(collider, THIRD_DISTRICT_OFFSET, 1.05)),
+  ...BASE_WORLD_COLLIDERS.map((collider) => offsetCollider(collider, FOURTH_DISTRICT_OFFSET, 1.08)),
   ...CONNECTOR_COLLIDERS,
   ...EAST_CONNECTOR_COLLIDERS,
+  ...DEEP_EAST_CONNECTOR_COLLIDERS,
   ...UPPER_GROVE_COLLIDERS,
+  ...NORTH_GROVE_CONNECTOR_COLLIDERS,
+  ...SOUTH_BEACH_COLLIDERS,
+  ...DEEP_FOREST_COLLIDERS,
 ]
 
 const EXPLORATION_HOTSPOTS: HotspotDef[] = [
@@ -580,6 +732,96 @@ const EXPLORATION_HOTSPOTS: HotspotDef[] = [
       'Makes the map feel less linear because there is now a northern branch too.',
     ],
   },
+  {
+    id: 'shore',
+    title: 'Shoreline Camp',
+    badge: 'Beach District',
+    description: 'A warm coastal area south of the main world — palm trees, rocks, and beach tents give this district a completely different atmosphere.',
+    prompt: 'Explore the shoreline camp',
+    accent: '#6ddde8',
+    position: offsetTuple([0, GROUND_Y, 0], SOUTH_BEACH_OFFSET),
+    radius: 3.0,
+    bullets: [
+      'A change of mood from the forest camps — warmer, more open, beachside.',
+      'The palm trees and dead wood create natural barriers and framing.',
+      'Good for seasonal events, relaxed story beats, or a social gathering area.',
+    ],
+  },
+  {
+    id: 'tideline',
+    title: 'Tideline Rocks',
+    badge: 'Coastal Edge',
+    description: 'The palm grove and rocky outcrop at the southern coast — the farthest point from the main world, with a driftwood and sand atmosphere.',
+    prompt: 'Walk the tideline',
+    accent: '#f0c97f',
+    position: offsetTuple([-8.4, GROUND_Y, -6.2], SOUTH_BEACH_OFFSET),
+    radius: 2.9,
+    bullets: [
+      'Adds a sense of reaching the edge of the known world.',
+      'Dead trees and rocks contrast well with the palm canopy nearby.',
+      'A quiet, cinematic moment tucked away from the busier camp areas.',
+    ],
+  },
+  {
+    id: 'forest-camp',
+    title: 'Forest Camp',
+    badge: 'Deep North',
+    description: 'A campfire and cabin hidden deep in a dense pine and birch canopy — only reachable through the Upper Grove path, giving it a secret-destination feel.',
+    prompt: 'Find the forest camp',
+    accent: '#9be6a4',
+    position: offsetTuple([0, GROUND_Y, 0], DEEP_FOREST_OFFSET),
+    radius: 3.1,
+    bullets: [
+      'The most remote area in the world — a reward for explorers who go north.',
+      'Pine and birch canopy creates a completely different visual mood.',
+      'Perfect for hidden lore, secret unlocks, or a quiet personal retreat zone.',
+    ],
+  },
+  {
+    id: 'deep-pines',
+    title: 'Deep Pine Stand',
+    badge: 'Pine Forest',
+    description: 'The thickest tree cluster in the entire world — a pure nature zone with almost no structures, just towering pines and birch in every direction.',
+    prompt: 'Enter the deep pine stand',
+    accent: '#5ac485',
+    position: offsetTuple([-12.0, GROUND_Y, -9.2], DEEP_FOREST_OFFSET),
+    radius: 3.0,
+    bullets: [
+      'The densest foliage in the map — a visual contrast to the open districts.',
+      'Great for ambient exploration, collectibles, or a nature/mindfulness moment.',
+      'The dead trees at the edges add texture without breaking the forest mood.',
+    ],
+  },
+  {
+    id: 'east-market',
+    title: 'East Market',
+    badge: 'Far Bazaar',
+    description: 'The fourth and furthest east district continues the bazaar strip into new territory — a full zone of structures, vehicles, and gathering spaces.',
+    prompt: 'Enter the east market',
+    accent: '#ffab6e',
+    position: offsetTuple([-13.4, GROUND_Y, 3.4], FOURTH_DISTRICT_OFFSET),
+    radius: 3.3,
+    bullets: [
+      'Extends the world meaningfully rather than just adding empty space.',
+      'Follows the same visual language as the bazaar so it feels connected.',
+      'Good home for shops, creator booths, or mini-experiences later.',
+    ],
+  },
+  {
+    id: 'east-ridge',
+    title: 'East Ridge',
+    badge: 'World Edge',
+    description: 'The tree house landmark on the absolute eastern boundary — the furthest reachable point on the X axis, with views back across the entire world.',
+    prompt: 'Reach the east ridge',
+    accent: '#d4a5ff',
+    position: offsetTuple([10.6, GROUND_Y, -5.4], FOURTH_DISTRICT_OFFSET),
+    radius: 3.35,
+    bullets: [
+      'Completing this journey gives the player a real sense of the world\'s scale.',
+      'Could become a fast-travel node, vista point, or special reveal location.',
+      'The furthest donut world landmark sits on the horizon from here.',
+    ],
+  },
 ]
 
 const HOTSPOT_BY_ID = Object.fromEntries(EXPLORATION_HOTSPOTS.map((hotspot) => [hotspot.id, hotspot])) as Record<HotspotId, HotspotDef>
@@ -644,6 +886,56 @@ const PLANNER_DISTRICTS = [
     width: 32,
     height: 24,
     accent: '#d8f0df',
+  },
+  {
+    id: 'connector-deep-east',
+    label: 'Far Bazaar Link',
+    subtitle: 'Connector: district 3 to 4',
+    centerX: 85,
+    centerZ: 0.5,
+    width: 16,
+    height: 24,
+    accent: '#f2e2c7',
+  },
+  {
+    id: 'fourth',
+    label: 'East Bazaar Extension',
+    subtitle: 'Fourth far-east district',
+    centerX: 102,
+    centerZ: 1.8,
+    width: 36,
+    height: 30,
+    accent: '#ffd9b8',
+  },
+  {
+    id: 'south-beach',
+    label: 'Southern Beach',
+    subtitle: 'Coastal south district',
+    centerX: 18,
+    centerZ: -24,
+    width: 40,
+    height: 28,
+    accent: '#c9f4f8',
+  },
+  {
+    id: 'north-grove-connector',
+    label: 'Grove Path',
+    subtitle: 'Connector: Upper Grove to Deep Forest',
+    centerX: 18,
+    centerZ: 29,
+    width: 14,
+    height: 18,
+    accent: '#d8f0df',
+  },
+  {
+    id: 'deep-forest',
+    label: 'Deep Forest',
+    subtitle: 'Far-north forest expansion',
+    centerX: 18,
+    centerZ: 38,
+    width: 40,
+    height: 30,
+    accent: '#b8e8c0',
   },
 ] as const
 
@@ -779,8 +1071,8 @@ function computePlannerBounds(items: PlannerMapItem[], hotspots: Array<{ x: numb
   return {
     minX: Math.min(-WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x - point.padding)),
     maxX: Math.max(WORLD_LIMIT_X, ...plottedPoints.map((point) => point.x + point.padding)),
-    minZ: Math.min(-WORLD_LIMIT_Z - 4, ...plottedPoints.map((point) => point.z - point.padding)),
-    maxZ: Math.max(WORLD_LIMIT_Z, ...plottedPoints.map((point) => point.z + point.padding)),
+    minZ: Math.min(-WORLD_LIMIT_Z_SOUTH - 4, ...plottedPoints.map((point) => point.z - point.padding)),
+    maxZ: Math.max(WORLD_LIMIT_Z_NORTH, ...plottedPoints.map((point) => point.z + point.padding)),
   }
 }
 
@@ -829,67 +1121,10 @@ const NOOCHIEVERSE_2D_WORLD = (() => {
     }
   })
 
-  const distantLandmarks = [
-    {
-      id: 'donut-landmark-1',
-      label: 'Donut World Vista',
-      category: 'landmark' as const,
-      x: DONUT_WORLD_LANDMARK_POSITION[0],
-      y: DONUT_WORLD_LANDMARK_POSITION[1],
-      z: DONUT_WORLD_LANDMARK_POSITION[2],
-      rotation: 0.16,
-      size: 8.2,
-      accent: '#b58cff',
-      description: 'Primary floating donut-world landmark visible across the horizon line of the 3D scene.',
-      importance: 5,
-      assetUrl: DONUT_WORLD_URL,
-      sceneLayer: 'landmark' as const,
-      colliderRadius: 0,
-      footprint: { width: 8.6, height: 8.6 },
-    },
-    {
-      id: 'donut-landmark-2',
-      label: 'Donut World Vista II',
-      category: 'landmark' as const,
-      x: SECOND_DONUT_WORLD_LANDMARK_POSITION[0],
-      y: SECOND_DONUT_WORLD_LANDMARK_POSITION[1],
-      z: SECOND_DONUT_WORLD_LANDMARK_POSITION[2],
-      rotation: -0.22,
-      size: 7.1,
-      accent: '#b58cff',
-      description: 'Second horizon landmark anchoring the middle-right districts from a distance.',
-      importance: 5,
-      assetUrl: DONUT_WORLD_URL,
-      sceneLayer: 'landmark' as const,
-      colliderRadius: 0,
-      footprint: { width: 7.8, height: 7.8 },
-    },
-    {
-      id: 'donut-landmark-3',
-      label: 'Donut World Vista III',
-      category: 'landmark' as const,
-      x: THIRD_DONUT_WORLD_LANDMARK_POSITION[0],
-      y: THIRD_DONUT_WORLD_LANDMARK_POSITION[1],
-      z: THIRD_DONUT_WORLD_LANDMARK_POSITION[2],
-      rotation: 0.28,
-      size: 6.6,
-      accent: '#b58cff',
-      description: 'Third distant landmark reinforcing the far-east skyline in the expanded world.',
-      importance: 5,
-      assetUrl: DONUT_WORLD_URL,
-      sceneLayer: 'landmark' as const,
-      colliderRadius: 0,
-      footprint: { width: 7.2, height: 7.2 },
-    },
-  ]
-
-  const items = [
-    ...assetItems.map((item) => ({
-      ...item,
-      hotspotId: itemHotspotLinks.get(item.id),
-    })),
-    ...distantLandmarks,
-  ]
+  const items = assetItems.map((item) => ({
+    ...item,
+    hotspotId: itemHotspotLinks.get(item.id),
+  }))
   const hotspots = EXPLORATION_HOTSPOTS.map((hotspot) => ({
     id: hotspot.id,
     title: hotspot.title,
@@ -1567,13 +1802,34 @@ function resolveWorldCollisions(nextPosition: THREE.Vector3, scratch: THREE.Vect
   }
 
   nextPosition.x = THREE.MathUtils.clamp(nextPosition.x, -WORLD_LIMIT_X, WORLD_LIMIT_X)
-  nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -WORLD_LIMIT_Z, WORLD_LIMIT_Z)
+  nextPosition.z = THREE.MathUtils.clamp(nextPosition.z, -WORLD_LIMIT_Z_SOUTH, WORLD_LIMIT_Z_NORTH)
   nextPosition.y = GROUND_Y
 }
 
+/* ── Intro: Donut World hero + camera sweep to sneaker farm ── */
+
+// The donut world floats off to the side; camera starts facing it,
+// then arcs around and zooms down to reveal the entire farm in god-mode.
+const DONUT_INTRO_POSITION = new THREE.Vector3(-28, GROUND_Y + 14, -22)
+
+// Keyframes: camera position + lookAt target at each beat
+// K0: far side, donut fills the frame
+const K0_CAM = new THREE.Vector3(-38, 16, -30)
+const K0_TGT = new THREE.Vector3(-28, GROUND_Y + 12, -22)
+// K1: start pulling back, donut on the left, farm world entering right
+const K1_CAM = new THREE.Vector3(-12, 22, -18)
+const K1_TGT = new THREE.Vector3(0, GROUND_Y + 4, 0)
+// K2: high overview — entire farm visible, donut fading behind
+const K2_CAM = new THREE.Vector3(16, 28, 18)
+const K2_TGT = new THREE.Vector3(0, GROUND_Y + 1, 0)
+// K3: settle to god-mode isometric (matches IsometricCamera at distance 35)
+const K3_CAM = new THREE.Vector3(20, 21.6, 20)
+const K3_TGT = new THREE.Vector3(0, GROUND_Y + 1, 0)
+
 function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode: boolean }) {
   const { scene } = useGLTF(DONUT_WORLD_URL)
-  const opacity = fadeOutRange(progress, 0.84, 0.985)
+  // Visible in phase 1+2, fades during phase 3
+  const opacity = fadeOutRange(progress, 0.55, 0.78)
   const toonGradient = useMemo(() => makeToonGradient([148, 180, 210, 236, 250]), [])
   const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
 
@@ -1600,7 +1856,7 @@ function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode:
     const box0 = new THREE.Box3().setFromObject(clone)
     const dim = box0.getSize(new THREE.Vector3())
     const maxDim = Math.max(dim.x, dim.y, dim.z)
-    if (maxDim > 0) clone.scale.setScalar(18.5 / maxDim)
+    if (maxDim > 0) clone.scale.setScalar(20 / maxDim)
 
     const box1 = new THREE.Box3().setFromObject(clone)
     if (!box1.isEmpty()) {
@@ -1613,6 +1869,14 @@ function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode:
     return clone
   }, [scene, nightMode, toonGradient, nightGradient])
 
+  const groupRef = useRef<THREE.Group>(null)
+
+  useFrame(({ clock }) => {
+    if (!groupRef.current) return
+    // Gentle slow spin so the donut feels alive
+    groupRef.current.rotation.y = clock.elapsedTime * 0.12
+  })
+
   useEffect(() => {
     setObjectOpacity(processed, opacity)
   }, [processed, opacity])
@@ -1620,65 +1884,7 @@ function IntroDonutWorld({ progress, nightMode }: { progress: number; nightMode:
   if (opacity <= 0.001) return null
 
   return (
-    <group position={[0, GROUND_Y + 1.2, 0]} visible={opacity > 0.001}>
-      <primitive object={processed} />
-    </group>
-  )
-}
-
-function DistantDonutWorld({
-  nightMode,
-  position,
-  scale = 8.2,
-  rotationY = 0.16,
-}: {
-  nightMode: boolean
-  position: [number, number, number]
-  scale?: number
-  rotationY?: number
-}) {
-  const { scene } = useGLTF(DONUT_WORLD_URL)
-  const toonGradient = useMemo(() => makeToonGradient([148, 180, 210, 236, 250]), [])
-  const nightGradient = useMemo(() => makeToonGradient([72, 108, 150, 190, 228]), [])
-
-  const processed = useMemo(() => {
-    const clone = scene.clone(true)
-    clone.position.set(0, 0, 0)
-    clone.rotation.set(0, 0, 0)
-    clone.scale.set(1, 1, 1)
-
-    clone.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) return
-      const origMat = Array.isArray(child.material) ? child.material[0] : child.material
-      const origColor = (origMat as THREE.MeshStandardMaterial)?.color?.clone() ?? new THREE.Color('#ffffff')
-      const origMap = (origMat as THREE.MeshStandardMaterial)?.map ?? null
-      child.material = new THREE.MeshToonMaterial({
-        color: origColor,
-        map: origMap,
-        gradientMap: nightMode ? nightGradient : toonGradient,
-        transparent: true,
-        opacity: 0.9,
-      })
-    })
-
-    const box = new THREE.Box3().setFromObject(clone)
-    const size = box.getSize(new THREE.Vector3())
-    const maxDim = Math.max(size.x, size.y, size.z)
-    if (maxDim > 0) clone.scale.setScalar(scale / maxDim)
-
-    const centeredBox = new THREE.Box3().setFromObject(clone)
-    if (!centeredBox.isEmpty()) {
-      const center = centeredBox.getCenter(new THREE.Vector3())
-      clone.position.x = -center.x
-      clone.position.z = -center.z
-      clone.position.y = -center.y
-    }
-
-    return clone
-  }, [scene, nightMode, toonGradient, nightGradient, scale])
-
-  return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group ref={groupRef} position={[DONUT_INTRO_POSITION.x, DONUT_INTRO_POSITION.y, DONUT_INTRO_POSITION.z]} visible={opacity > 0.001}>
       <primitive object={processed} />
     </group>
   )
@@ -1702,8 +1908,8 @@ function IntroCameraRig({
     if (!active) return
     doneRef.current = false
     elapsedRef.current = 0
-    camera.position.copy(INTRO_WORLD_OVERVIEW_CAMERA)
-    camera.lookAt(INTRO_WORLD_OVERVIEW_TARGET)
+    camera.position.copy(K0_CAM)
+    camera.lookAt(K0_TGT)
     onProgress(0)
   }, [active, camera, onProgress])
 
@@ -1711,33 +1917,38 @@ function IntroCameraRig({
     if (!active || doneRef.current) return
 
     elapsedRef.current += delta
-    const progress = THREE.MathUtils.clamp(elapsedRef.current / INTRO_DURATION, 0, 1)
-    if (progress < 0.3) {
-      const local = easeInOutCubic(progress / 0.3)
-      camera.position.lerpVectors(INTRO_WORLD_OVERVIEW_CAMERA, INTRO_WORLD_OVERVIEW_CAMERA, local)
-      currentTarget.lerpVectors(INTRO_WORLD_OVERVIEW_TARGET, INTRO_WORLD_OVERVIEW_TARGET, local)
-    } else if (progress < 0.68) {
-      const local = easeInOutCubic((progress - 0.3) / 0.38)
-      camera.position.lerpVectors(INTRO_WORLD_OVERVIEW_CAMERA, INTRO_WORLD_CORNER_CAMERA, local)
-      currentTarget.lerpVectors(INTRO_WORLD_OVERVIEW_TARGET, INTRO_WORLD_CORNER_TARGET, local)
-    } else if (progress < 0.82) {
-      const local = easeInOutCubic((progress - 0.68) / 0.14)
-      camera.position.lerpVectors(INTRO_WORLD_CORNER_CAMERA, INTRO_WORLD_CORNER_CAMERA, local)
-      currentTarget.lerpVectors(INTRO_WORLD_CORNER_TARGET, INTRO_WORLD_CORNER_TARGET, local)
-    } else if (progress < 0.94) {
-      const local = easeInOutCubic((progress - 0.82) / 0.12)
-      camera.position.lerpVectors(INTRO_WORLD_CORNER_CAMERA, INTRO_FARM_REVEAL_CAMERA, local)
-      currentTarget.lerpVectors(INTRO_WORLD_CORNER_TARGET, INTRO_FARM_REVEAL_TARGET, local)
+    const p = THREE.MathUtils.clamp(elapsedRef.current / INTRO_DURATION, 0, 1)
+
+    // Phase 1 (0–0.22): Hold on the donut — user sees the sneaker-world brand mark
+    if (p < 0.22) {
+      // Subtle drift so it doesn't feel frozen
+      const drift = easeInOutCubic(p / 0.22) * 0.15
+      camera.position.lerpVectors(K0_CAM, K1_CAM, drift)
+      currentTarget.lerpVectors(K0_TGT, K1_TGT, drift)
+
+    // Phase 2 (0.22–0.52): Pull back and arc — donut slides left, farm world enters
+    } else if (p < 0.52) {
+      const t = easeInOutCubic((p - 0.22) / 0.30)
+      camera.position.lerpVectors(K0_CAM, K1_CAM, 0.15 + t * 0.85)
+      currentTarget.lerpVectors(K0_TGT, K1_TGT, 0.15 + t * 0.85)
+
+    // Phase 3 (0.52–0.78): Rise up for a wide overview — see the entire farm
+    } else if (p < 0.78) {
+      const t = easeInOutCubic((p - 0.52) / 0.26)
+      camera.position.lerpVectors(K1_CAM, K2_CAM, t)
+      currentTarget.lerpVectors(K1_TGT, K2_TGT, t)
+
+    // Phase 4 (0.78–1.0): Descend smoothly to god-mode isometric position
     } else {
-      const local = easeInOutCubic((progress - 0.94) / 0.06)
-      camera.position.lerpVectors(INTRO_FARM_REVEAL_CAMERA, INTRO_END_CAMERA, local)
-      currentTarget.lerpVectors(INTRO_FARM_REVEAL_TARGET, INTRO_END_TARGET, local)
+      const t = easeInOutCubic((p - 0.78) / 0.22)
+      camera.position.lerpVectors(K2_CAM, K3_CAM, t)
+      currentTarget.lerpVectors(K2_TGT, K3_TGT, t)
     }
 
     camera.lookAt(currentTarget)
-    onProgress(progress)
+    onProgress(p)
 
-    if (progress >= 1) {
+    if (p >= 1) {
       doneRef.current = true
       onComplete()
     }
@@ -1980,6 +2191,318 @@ function FollowCamera({
   return null
 }
 
+/* ── Isometric / God-mode camera ────────────── */
+
+// Shared flag: IsometricCamera sets this true when a left-drag pan occurs so
+// ClickToMoveController knows to skip the corresponding click event.
+let isoPanOccurred = false
+
+const ISO_ANGLE = Math.PI / 5         // elevation above ground plane (~36 deg)
+const ISO_MIN_DISTANCE = 12
+const ISO_MAX_DISTANCE = 80
+const ISO_DEFAULT_DISTANCE = 35
+
+function IsometricCamera({
+  enabled,
+  playerRef,
+}: {
+  enabled: boolean
+  playerRef: RefObject<THREE.Group | null>
+}) {
+  const { camera, gl } = useThree()
+
+  const panOffsetRef = useRef(new THREE.Vector3(0, 0, 0))
+  const distanceRef = useRef(ISO_DEFAULT_DISTANCE)
+  const isDraggingRef = useRef(false)
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
+  const initializedRef = useRef(false)
+
+  // Compute camera direction once (unit vector from camera toward target)
+  const dirForward = useMemo(() => {
+    const cosEl = Math.cos(ISO_ANGLE)
+    const sinEl = Math.sin(ISO_ANGLE)
+    // Camera looks from offset direction (x=1, z=1 normalized isometric quadrant)
+    return new THREE.Vector3(cosEl * 0.707, sinEl, cosEl * 0.707).normalize()
+  }, [])
+
+  // Pan axes: right and up in the ground-plane-approximation
+  const panRight = useMemo(() => new THREE.Vector3(-0.707, 0, 0.707).normalize(), [])
+  const panUp = useMemo(() => {
+    const up = new THREE.Vector3()
+    up.crossVectors(panRight, dirForward).normalize()
+    // We want the component projected onto the ground so panning feels natural
+    return new THREE.Vector3(-0.707, 0, -0.707).normalize()
+  }, [dirForward, panRight])
+
+  const desiredPosition = useMemo(() => new THREE.Vector3(), [])
+  const lookAtPosition = useMemo(() => new THREE.Vector3(), [])
+
+  // Snap to player location on first enable
+  useEffect(() => {
+    if (!enabled) {
+      initializedRef.current = false
+      return
+    }
+    const player = playerRef.current
+    if (player) {
+      panOffsetRef.current.set(player.position.x, 0, player.position.z)
+    }
+    initializedRef.current = true
+  }, [enabled, playerRef])
+
+  // Mouse/pointer event handlers
+  useEffect(() => {
+    if (!enabled) return
+
+    const canvas = gl.domElement
+
+    // Track initial left-click position to distinguish drag-pan from click-to-move
+    let leftDownPos: { x: number; y: number } | null = null
+    const PAN_THRESHOLD = 5 // pixels
+
+    const handlePointerDown = (e: PointerEvent) => {
+      // Right-click or middle-click always pan
+      if (e.button === 2 || e.button === 1) {
+        isDraggingRef.current = true
+        lastPointerRef.current = { x: e.clientX, y: e.clientY }
+        e.preventDefault()
+      }
+      // Left-click: track start position; upgrade to pan only if it drags beyond threshold
+      if (e.button === 0) {
+        leftDownPos = { x: e.clientX, y: e.clientY }
+        isoPanOccurred = false
+      }
+    }
+
+    const handlePointerMove = (e: PointerEvent) => {
+      // Promote left-drag to pan once it crosses the threshold
+      if (leftDownPos && !isDraggingRef.current) {
+        const dist = Math.hypot(e.clientX - leftDownPos.x, e.clientY - leftDownPos.y)
+        if (dist > PAN_THRESHOLD) {
+          isDraggingRef.current = true
+          lastPointerRef.current = { x: e.clientX, y: e.clientY }
+          isoPanOccurred = true
+        }
+      }
+
+      if (!isDraggingRef.current || !lastPointerRef.current) return
+
+      const dx = e.clientX - lastPointerRef.current.x
+      const dy = e.clientY - lastPointerRef.current.y
+      lastPointerRef.current = { x: e.clientX, y: e.clientY }
+
+      const panSpeed = distanceRef.current * 0.003
+      panOffsetRef.current.addScaledVector(panRight, -dx * panSpeed)
+      panOffsetRef.current.addScaledVector(panUp, dy * panSpeed)
+    }
+
+    const handlePointerUp = (e: PointerEvent) => {
+      if (e.button === 0) leftDownPos = null
+      isDraggingRef.current = false
+      lastPointerRef.current = null
+      // Reset the pan flag after a short tick so the click event (which fires after pointerup) can read it
+      setTimeout(() => { isoPanOccurred = false }, 0)
+    }
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const zoomFactor = 1 + e.deltaY * 0.001
+      distanceRef.current = THREE.MathUtils.clamp(
+        distanceRef.current * zoomFactor,
+        ISO_MIN_DISTANCE,
+        ISO_MAX_DISTANCE,
+      )
+    }
+
+    const handleContextMenu = (e: Event) => e.preventDefault()
+
+    canvas.addEventListener('pointerdown', handlePointerDown)
+    canvas.addEventListener('pointermove', handlePointerMove)
+    canvas.addEventListener('pointerup', handlePointerUp)
+    canvas.addEventListener('wheel', handleWheel, { passive: false })
+    canvas.addEventListener('contextmenu', handleContextMenu)
+
+    return () => {
+      canvas.removeEventListener('pointerdown', handlePointerDown)
+      canvas.removeEventListener('pointermove', handlePointerMove)
+      canvas.removeEventListener('pointerup', handlePointerUp)
+      canvas.removeEventListener('wheel', handleWheel)
+      canvas.removeEventListener('contextmenu', handleContextMenu)
+    }
+  }, [enabled, gl.domElement, panRight, panUp])
+
+  useFrame((_, delta) => {
+    if (!enabled) return
+
+    const d = distanceRef.current
+    const target = panOffsetRef.current
+
+    lookAtPosition.set(target.x, GROUND_Y + 1, target.z)
+    desiredPosition.copy(lookAtPosition).addScaledVector(dirForward, d)
+
+    const smoothing = 1 - Math.exp(-delta * 6)
+    camera.position.lerp(desiredPosition, smoothing)
+    camera.lookAt(lookAtPosition)
+  })
+
+  return null
+}
+
+/* ── Click-to-move controller (god mode) ────── */
+
+function ClickToMoveController({
+  playerRef,
+  enabled,
+  worldColliders,
+  hotspots,
+  onHotspotInteract,
+}: {
+  playerRef: RefObject<THREE.Group | null>
+  enabled: boolean
+  worldColliders: WorldCollider[]
+  hotspots: HotspotDef[]
+  onHotspotInteract: (hotspotId: HotspotId) => void
+}) {
+  const { camera, gl } = useThree()
+  const targetRef = useRef<THREE.Vector3 | null>(null)
+  const avatarRootRef = useRef<THREE.Group>(null)
+  const locomotionRef = useRef(0)
+
+  const groundPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), -GROUND_Y), [])
+  const intersection = useMemo(() => new THREE.Vector3(), [])
+  const forward = useMemo(() => new THREE.Vector3(), [])
+  const nextPosition = useMemo(() => new THREE.Vector3(), [])
+  const obstacleOffset = useMemo(() => new THREE.Vector3(), [])
+  const pointerNdc = useMemo(() => new THREE.Vector2(), [])
+  const raycasterLocal = useMemo(() => new THREE.Raycaster(), [])
+  const hotspotCenters = useMemo(
+    () => hotspots.map((h) => ({ hotspot: h, center: new THREE.Vector3(...h.position) })),
+    [hotspots],
+  )
+
+  // Marker for click destination
+  const markerRef = useRef<THREE.Mesh>(null)
+
+  useEffect(() => {
+    if (!enabled) {
+      targetRef.current = null
+      return
+    }
+
+    const canvas = gl.domElement
+
+    const handleClick = (e: MouseEvent) => {
+      if (e.button !== 0) return
+      // If the left button was used to pan-drag, skip click-to-move
+      if (isoPanOccurred) return
+
+      const rect = canvas.getBoundingClientRect()
+      pointerNdc.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      )
+
+      raycasterLocal.setFromCamera(pointerNdc, camera)
+
+      if (raycasterLocal.ray.intersectPlane(groundPlane, intersection)) {
+        // Check if clicked near a hotspot
+        for (const { hotspot, center } of hotspotCenters) {
+          const dist = intersection.distanceTo(center)
+          if (dist <= Math.max(hotspot.radius, 3)) {
+            // Walk to hotspot then interact
+            targetRef.current = center.clone()
+            targetRef.current.y = GROUND_Y
+            return
+          }
+        }
+
+        targetRef.current = intersection.clone()
+      }
+    }
+
+    canvas.addEventListener('click', handleClick)
+    return () => canvas.removeEventListener('click', handleClick)
+  }, [enabled, camera, gl.domElement, groundPlane, hotspotCenters, intersection, pointerNdc, raycasterLocal])
+
+  useFrame(({ clock }, delta) => {
+    const player = playerRef.current
+    if (!player) return
+
+    const target = targetRef.current
+    const isMoving = enabled && target !== null
+
+    if (isMoving && target) {
+      const dx = target.x - player.position.x
+      const dz = target.z - player.position.z
+      const distSq = dx * dx + dz * dz
+
+      if (distSq < 0.5) {
+        // Arrived
+        // Check if near a hotspot → interact
+        for (const { hotspot, center } of hotspotCenters) {
+          if (player.position.distanceTo(center) <= hotspot.radius + 0.5) {
+            onHotspotInteract(hotspot.id)
+            break
+          }
+        }
+        targetRef.current = null
+      } else {
+        const angle = Math.atan2(dx, dz)
+        // Smoothly rotate toward target
+        const currentAngle = player.rotation.y
+        let deltaAngle = angle - currentAngle
+        // Normalize to [-PI, PI]
+        while (deltaAngle > Math.PI) deltaAngle -= Math.PI * 2
+        while (deltaAngle < -Math.PI) deltaAngle += Math.PI * 2
+
+        player.rotation.y += deltaAngle * Math.min(1, PLAYER_TURN_SPEED * 2 * delta)
+
+        // Move forward
+        forward.set(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y))
+        const speed = distSq > 25 ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED
+        nextPosition.copy(player.position)
+        nextPosition.addScaledVector(forward, speed * delta)
+        resolveWorldCollisions(nextPosition, obstacleOffset, worldColliders)
+        player.position.copy(nextPosition)
+      }
+    }
+
+    locomotionRef.current = THREE.MathUtils.damp(
+      locomotionRef.current,
+      isMoving ? 1 : 0,
+      7,
+      delta,
+    )
+
+    const walkRate = 9
+    const motionTime = clock.elapsedTime * walkRate
+    const sway = Math.sin(motionTime) * 0.08 * locomotionRef.current
+    const lift = Math.abs(Math.sin(motionTime)) * 0.08 * locomotionRef.current
+    const idleBreath = Math.sin(clock.elapsedTime * 2.3) * 0.015 * (1 - locomotionRef.current)
+
+    if (avatarRootRef.current) {
+      avatarRootRef.current.position.y = lift + idleBreath
+      avatarRootRef.current.rotation.z = 0
+      avatarRootRef.current.rotation.x = -Math.abs(sway) * 0.22
+      avatarRootRef.current.rotation.y = sway * 0.3
+    }
+  })
+
+  return (
+    <>
+      {/* Destination marker */}
+      {enabled && (
+        <mesh ref={markerRef} position={[0, GROUND_Y + 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+          <ringGeometry args={[0.4, 0.6, 24]} />
+          <meshBasicMaterial color="#111111" transparent opacity={0.35} />
+        </mesh>
+      )}
+      {/* Reuse avatar root ref to animate walk cycle */}
+      {/* The actual avatar is already rendered by the parent via playerRef group */}
+    </>
+  )
+}
+
 function HotspotDetector({
   active,
   playerRef,
@@ -2059,12 +2582,6 @@ function HotspotMarker({ hotspot, active }: { hotspot: HotspotDef; active: boole
   )
 }
 
-interface SceneLandmarkDef {
-  id: string
-  position: [number, number, number]
-  scale: number
-  rotationY: number
-}
 
 /* ── SceneReady ─────────────────────────────── */
 function SceneReady({ onReady }: { onReady: () => void }) {
@@ -2076,6 +2593,8 @@ function SceneReady({ onReady }: { onReady: () => void }) {
 }
 
 /* ── Full scene ─────────────────────────────── */
+type ViewMode = 'explorer' | 'god'
+
 interface SceneContentProps {
   onReady: () => void
   nightMode: boolean
@@ -2088,11 +2607,12 @@ interface SceneContentProps {
   onIntroProgress: (progress: number) => void
   playerRef: RefObject<THREE.Group | null>
   playerControlsEnabled: boolean
+  viewMode: ViewMode
   onHotspotChange: (hotspotId: HotspotId | null) => void
+  onHotspotInteract: (hotspotId: HotspotId) => void
   activeHotspotId: HotspotId | null
   primarySceneAssets: AssetDef[]
   detailSceneAssets: AssetDef[]
-  landmarkAssets: SceneLandmarkDef[]
   hotspots: HotspotDef[]
   worldColliders: WorldCollider[]
 }
@@ -2109,19 +2629,21 @@ function SceneContent({
   onIntroProgress,
   playerRef,
   playerControlsEnabled,
+  viewMode,
   onHotspotChange,
+  onHotspotInteract,
   activeHotspotId,
   primarySceneAssets,
   detailSceneAssets,
-  landmarkAssets,
   hotspots,
   worldColliders,
 }: SceneContentProps) {
-  const groundOpacity = introActive ? fadeInRange(introProgress, 0.9, 0.965) : 1
-  const primaryOpacity = introActive ? fadeInRange(introProgress, 0.935, 0.985) : 1
-  const detailOpacity = introActive ? fadeInRange(introProgress, 0.965, 1) : 1
-  const skyOpacity = introActive ? fadeInRange(introProgress, 0.925, 0.98) : 1
-  const birdsOpacity = introActive ? fadeInRange(introProgress, 0.985, 1) : 1
+  // Farm world fades in as camera pulls away from donut (phase 2–3)
+  const groundOpacity = introActive ? fadeInRange(introProgress, 0.18, 0.42) : 1
+  const primaryOpacity = introActive ? fadeInRange(introProgress, 0.22, 0.48) : 1
+  const detailOpacity = introActive ? fadeInRange(introProgress, 0.35, 0.60) : 1
+  const skyOpacity = introActive ? fadeInRange(introProgress, 0.30, 0.55) : 1
+  const birdsOpacity = introActive ? fadeInRange(introProgress, 0.65, 0.85) : 1
 
   return (
     <>
@@ -2149,19 +2671,6 @@ function SceneContent({
       {nightMode && <Stars />}
 
       {introActive && <IntroDonutWorld progress={introProgress} nightMode={nightMode} />}
-      {!introActive && (
-        <>
-          {landmarkAssets.map((landmark) => (
-            <DistantDonutWorld
-              key={landmark.id}
-              nightMode={nightMode}
-              position={landmark.position}
-              scale={landmark.scale}
-              rotationY={landmark.rotationY}
-            />
-          ))}
-        </>
-      )}
       <GroundPlane nightMode={nightMode} opacity={groundOpacity} />
       <Particles nightMode={nightMode} opacity={primaryOpacity} />
       <Birds nightMode={nightMode} opacity={birdsOpacity} />
@@ -2187,8 +2696,24 @@ function SceneContent({
 
       {!introActive && (
         <>
-          <PlayerController playerRef={playerRef} enabled={playerControlsEnabled} worldColliders={worldColliders} />
-          <FollowCamera playerRef={playerRef} enabled />
+          {viewMode === 'explorer' && (
+            <>
+              <PlayerController playerRef={playerRef} enabled={playerControlsEnabled} worldColliders={worldColliders} />
+              <FollowCamera playerRef={playerRef} enabled />
+            </>
+          )}
+          {viewMode === 'god' && (
+            <>
+              <IsometricCamera playerRef={playerRef} enabled />
+              <ClickToMoveController
+                playerRef={playerRef}
+                enabled={playerControlsEnabled}
+                worldColliders={worldColliders}
+                hotspots={hotspots}
+                onHotspotInteract={onHotspotInteract}
+              />
+            </>
+          )}
           <HotspotDetector
             active={playerControlsEnabled}
             playerRef={playerRef}
@@ -2237,8 +2762,9 @@ interface ControlsPanelProps {
   fillOpacity: number; setFillOpacity: (v: number) => void
   detailPreserve: number; setDetailPreserve: (v: number) => void
   nightMode: boolean; onClose: () => void
+  viewMode: ViewMode
 }
-function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity, detailPreserve, setDetailPreserve, nightMode, onClose }: ControlsPanelProps) {
+function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity, detailPreserve, setDetailPreserve, nightMode, onClose, viewMode }: ControlsPanelProps) {
   const glass = nightMode
     ? { bgcolor: 'rgba(12,14,30,0.90)', border: '1px solid rgba(100,120,220,0.22)', color: '#c8d0ee' }
     : { bgcolor: 'rgba(255,255,255,0.92)', border: '1px solid rgba(0,0,0,0.12)', color: '#111' }
@@ -2277,10 +2803,13 @@ function ControlsPanel({ lineWeight, setLineWeight, fillOpacity, setFillOpacity,
 
       <Box sx={{ mb: 2, p: 1.2, borderRadius: 1.5, bgcolor: nightMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.035)' }}>
         <Typography variant="caption" sx={{ display: 'block', mb: 0.7, fontSize: '0.62rem', fontWeight: 800, color: labelColor, textTransform: 'uppercase', letterSpacing: 0.9 }}>
-          Explorer Controls
+          {viewMode === 'god' ? 'God Mode Controls' : 'Explorer Controls'}
         </Typography>
         <Stack direction="row" spacing={0.6} flexWrap="wrap" useFlexGap>
-          {['WASD / arrows', 'Shift sprint', 'E interact', 'Esc close'].map((label) => (
+          {(viewMode === 'god'
+            ? ['Click to move', 'Drag to pan', 'Scroll to zoom', 'Click hotspot', 'Esc close']
+            : ['WASD / arrows', 'Shift sprint', 'E interact', 'Esc close']
+          ).map((label) => (
             <Chip
               key={label}
               size="small"
@@ -2376,10 +2905,15 @@ export default function ProjectPage() {
   const [activeHotspotId, setActiveHotspotId] = useState<HotspotId | null>(null)
   const [selectedHotspotId, setSelectedHotspotId] = useState<HotspotId | null>(null)
   const [splitLayout, setSplitLayout]               = useState(false)
+  const [viewMode, setViewMode] = useState<ViewMode>('god')
   const lastIntroProgressRef = useRef(INTRO_ENABLED ? 0 : 1)
   const activeHotspotRef = useRef<HotspotId | null>(null)
   const playerRef = useRef<THREE.Group>(null)
   const onReady = useCallback(() => setLoaded(true), [])
+  const skipIntro = useCallback(() => {
+    setIntroActive(false)
+    setIntroProgress(1)
+  }, [])
   const onIntroProgress = useCallback((progress: number) => {
     if (!INTRO_ENABLED) return
     if (progress >= 1 || progress - lastIntroProgressRef.current >= 0.015) {
@@ -2389,6 +2923,9 @@ export default function ProjectPage() {
   }, [])
   const handleHotspotChange = useCallback((hotspotId: HotspotId | null) => {
     setActiveHotspotId(hotspotId)
+  }, [])
+  const handleHotspotInteract = useCallback((hotspotId: HotspotId) => {
+    setSelectedHotspotId(hotspotId)
   }, [])
   const handleMapHotspotSelect = useCallback((hotspotId: string | null) => {
     setSelectedHotspotId((hotspotId as HotspotId | null) ?? null)
@@ -2517,16 +3054,6 @@ export default function ProjectPage() {
         rot: item.rotation,
       }))
   ), [layoutItems])
-  const landmarkAssets = useMemo<SceneLandmarkDef[]>(() => (
-    layoutItems
-      .filter((item) => item.assetUrl === DONUT_WORLD_URL || item.sceneLayer === 'landmark')
-      .map((item) => ({
-        id: item.id,
-        position: [item.x, item.y ?? GROUND_Y + 6, item.z] as [number, number, number],
-        scale: item.size,
-        rotationY: item.rotation,
-      }))
-  ), [layoutItems])
   const worldColliders = useMemo<WorldCollider[]>(() => (
     layoutItems
       .filter((item) => (item.colliderRadius ?? 0) > 0)
@@ -2628,11 +3155,12 @@ export default function ProjectPage() {
             onIntroProgress={onIntroProgress}
             playerRef={playerRef}
             playerControlsEnabled={!selectedHotspotId}
+            viewMode={viewMode}
             onHotspotChange={handleHotspotChange}
+            onHotspotInteract={handleHotspotInteract}
             activeHotspotId={activeHotspotId}
             primarySceneAssets={primarySceneAssets}
             detailSceneAssets={detailSceneAssets}
-            landmarkAssets={landmarkAssets}
             hotspots={syncedHotspots}
             worldColliders={worldColliders}
           />
@@ -2641,8 +3169,34 @@ export default function ProjectPage() {
 
       {!loaded && <LoadingOverlay nightMode={nightMode} />}
 
+      {/* ── Skip intro overlay ── */}
+      {loaded && introActive && (
+        <Box
+          onClick={skipIntro}
+          sx={{
+            position: 'absolute', inset: 0, zIndex: 18, cursor: 'pointer',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pb: 5,
+          }}
+        >
+          <Typography
+            variant="caption"
+            sx={{
+              px: 2.5, py: 1, borderRadius: 2,
+              bgcolor: 'rgba(17,17,17,0.65)', color: '#fff',
+              backdropFilter: 'blur(10px)',
+              fontWeight: 800, fontSize: '0.72rem', letterSpacing: 1.6,
+              textTransform: 'uppercase', userSelect: 'none',
+              transition: 'opacity 0.3s',
+              opacity: introProgress > 0.08 ? 0.9 : 0,
+            }}
+          >
+            Click anywhere to skip
+          </Typography>
+        </Box>
+      )}
+
       {/* ── Top-left: quieter title block ── */}
-      <Box sx={{ position: 'absolute', top: 20, left: 20, zIndex: 12 }}>
+      <Box sx={{ position: 'absolute', top: 20, left: 20, zIndex: 12, opacity: introActive ? 0 : 1, transition: 'opacity 0.5s ease', pointerEvents: introActive ? 'none' : 'auto' }}>
         <Box
           sx={{
             px: 1.5,
@@ -2669,9 +3223,19 @@ export default function ProjectPage() {
                 fontWeight: 700,
                 fontSize: '0.56rem',
               }} />
+              <Chip size="small" label={viewMode === 'god' ? 'God Mode' : 'Explorer'} sx={{
+                height: 18,
+                borderRadius: 1,
+                bgcolor: viewMode === 'god' ? '#1565c0' : '#27241f',
+                color: '#fff',
+                fontWeight: 700,
+                fontSize: '0.56rem',
+              }} />
             </Stack>
             <Typography variant="caption" sx={{ color: 'rgba(0,0,0,0.55)', fontSize: '0.66rem', lineHeight: 1.4 }}>
-              Three main districts, a northern grove branch, fuller skies, and many more places to wander.
+              {viewMode === 'god'
+                ? 'Click to move your character. Right-drag to pan. Scroll to zoom. Click hotspots to interact.'
+                : 'Three main districts, a northern grove branch, fuller skies, and many more places to wander.'}
             </Typography>
             {activeHotspot && (
               <Typography variant="caption" sx={{ color: '#111', fontWeight: 800, fontSize: '0.64rem' }}>
@@ -2683,7 +3247,7 @@ export default function ProjectPage() {
       </Box>
 
       {/* ── Top-right: controls ── */}
-      <Stack direction="row" spacing={1} sx={{ position: 'absolute', top: 20, right: 20, zIndex: 12 }} alignItems="flex-start">
+      <Stack direction="row" spacing={1} sx={{ position: 'absolute', top: 20, right: 20, zIndex: 12, opacity: introActive ? 0 : 1, transition: 'opacity 0.5s ease', pointerEvents: introActive ? 'none' : 'auto' }} alignItems="flex-start">
         {/* Layout toggle: split 2D | 3D */}
         <Tooltip title={splitLayout ? 'Exit split view' : 'Split view: 2D left · 3D right'} placement="bottom">
           <IconButton
@@ -2699,6 +3263,27 @@ export default function ProjectPage() {
             }}
           >
             <VerticalSplitRoundedIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+
+        {/* View mode toggle: God mode / Explorer */}
+        <Tooltip title={viewMode === 'god' ? 'Switch to Explorer mode (WASD, 3rd person)' : 'Switch to God mode (isometric, click-to-move)'} placement="bottom">
+          <IconButton
+            onClick={() => setViewMode(v => v === 'god' ? 'explorer' : 'god')}
+            sx={{
+              bgcolor: viewMode === 'god' ? '#111' : 'rgba(255,255,255,0.88)',
+              border: '1px solid rgba(0,0,0,0.15)',
+              color: viewMode === 'god' ? '#fff' : '#111',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              borderRadius: 1.5,
+              '&:hover': { bgcolor: viewMode === 'god' ? '#333' : '#fff' },
+            }}
+          >
+            {viewMode === 'god'
+              ? <VisibilityRoundedIcon sx={{ fontSize: 18 }} />
+              : <DirectionsWalkRoundedIcon sx={{ fontSize: 18 }} />
+            }
           </IconButton>
         </Tooltip>
 
@@ -2780,6 +3365,7 @@ export default function ProjectPage() {
                 detailPreserve={detailPreserve} setDetailPreserve={setDetailPreserve}
                 nightMode={nightMode}
                 onClose={() => setShowPanel(false)}
+                viewMode={viewMode}
               />
             )}
 
@@ -2817,7 +3403,7 @@ export default function ProjectPage() {
           >
             <Chip
               size="small"
-              label="E"
+              label={viewMode === 'god' ? 'Click' : 'E'}
               sx={{
                 height: 22,
                 bgcolor: activeHotspot.accent,

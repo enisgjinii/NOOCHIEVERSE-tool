@@ -258,7 +258,7 @@ function drawNatureDot(
   hovered: boolean,
 ) {
   const point = worldToScreen(item.x, item.z, pan, zoom)
-  const radius = clamp(item.size * zoom * 0.18, 1.8, hovered || selected ? 10 : 7.5)
+  const radius = clamp(item.size * zoom * 0.22, 2.8, hovered || selected ? 12 : 9)
 
   ctx.beginPath()
   ctx.arc(point.x, point.y, radius, 0, Math.PI * 2)
@@ -750,14 +750,9 @@ export function NoochieverseMap2D({
   const pickTarget = useCallback((screen: Point): string | null => {
     const worldPoint = screenToWorld(screen.x, screen.y, panRef.current, zoomRef.current)
 
-    if (layers.hotspots) {
-      const hotspotMatch = [...world.hotspots].reverse().find((hotspot) => (
-        Math.hypot(worldPoint.x - hotspot.x, worldPoint.y - hotspot.z) <= Math.max(hotspot.radius, 2.4)
-      ))
-      if (hotspotMatch) return `hotspot:${hotspotMatch.id}`
-    }
-
+    // Items are checked first so precise targets win over large hotspot zones
     const orderedItems = [...world.items].sort((a, b) => b.importance - a.importance)
+    const hitExtra = Math.max(3.5 / zoomRef.current, 0.8)
     for (const item of orderedItems) {
       if (item.category === 'nature' && !layers.nature) continue
       if ((item.category === 'prop' || item.category === 'landmark') && !layers.props) continue
@@ -766,9 +761,16 @@ export function NoochieverseMap2D({
       if (item.category === 'structure' || item.category === 'vehicle') {
         if (hitOrientedRect(worldPoint.x, worldPoint.y, item)) return `item:${item.id}`
       } else {
-        const radius = Math.max(item.size * 0.6, item.category === 'landmark' ? 4.5 : 1.4)
+        const radius = Math.max(item.size * 0.65 + hitExtra, item.category === 'landmark' ? 4.5 : 2.2)
         if (Math.hypot(worldPoint.x - item.x, worldPoint.y - item.z) <= radius) return `item:${item.id}`
       }
+    }
+
+    if (layers.hotspots) {
+      const hotspotMatch = [...world.hotspots].reverse().find((hotspot) => (
+        Math.hypot(worldPoint.x - hotspot.x, worldPoint.y - hotspot.z) <= Math.max(hotspot.radius, 2.4)
+      ))
+      if (hotspotMatch) return `hotspot:${hotspotMatch.id}`
     }
 
     return null
@@ -1081,7 +1083,7 @@ export function NoochieverseMap2D({
           display: 'block',
           width: '100%',
           height: '100%',
-          cursor: placementPresetId ? 'copy' : isDragging ? 'grabbing' : 'grab',
+          cursor: placementPresetId ? 'copy' : isDragging ? 'grabbing' : (hoveredKey?.startsWith('item:') && onItemsChange) ? 'move' : 'grab',
           outline: 'none',
         }}
       />
