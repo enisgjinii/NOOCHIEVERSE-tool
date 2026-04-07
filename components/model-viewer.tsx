@@ -11,6 +11,9 @@ import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { useModelStore } from '@/lib/store'
 
 const GROUND_Y = -1.2
+const DRACO_DECODER_PATH = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
+
+useGLTF.setDecoderPath(DRACO_DECODER_PATH)
 
 function LoadingSpinner() {
   return (
@@ -32,7 +35,7 @@ function Model({
   url: string
   onFit: (center: THREE.Vector3, radius: number) => void
 }) {
-  const { scene } = useGLTF(url)
+  const { scene } = useGLTF(url, DRACO_DECODER_PATH)
   const groupRef = useRef<THREE.Group>(null)
   const viewMode = useModelStore((s) => s.viewMode)
   const setModelStats = useModelStore((s) => s.setModelStats)

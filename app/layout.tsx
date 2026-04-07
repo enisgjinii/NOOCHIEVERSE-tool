@@ -24,6 +24,29 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <link rel="dns-prefetch" href="https://www.gstatic.com" />
+        <link rel="preconnect" href="https://www.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="prefetch"
+          href="https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_wasm_wrapper.js"
+          as="script"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="prefetch"
+          href="https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.js"
+          as="script"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="prefetch"
+          href="https://www.gstatic.com/draco/versioned/decoders/1.5.7/draco_decoder.wasm"
+          as="fetch"
+          type="application/wasm"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body>
         <MuiProvider>
           {children}

@@ -112,7 +112,8 @@ export function DropZone() {
             }}
           >
             Drag a model fragment to begin. You can switch render modes, combine post-process outlines,
-            and tune stylized shading for fast look-dev before production.
+            and tune stylized shading for fast look-dev before production. Draco-compressed assets load
+            faster when available.
           </Typography>
         </Stack>
 
@@ -185,7 +186,7 @@ export function DropZone() {
                   variant="caption"
                   sx={{ color: 'rgba(255,255,255,0.78)', fontWeight: 700, letterSpacing: 0.4 }}
                 >
-                  Supported formats: .glb · .gltf
+                  Supported formats: .glb · .gltf · Draco-ready
                 </Typography>
               </Box>
             </Stack>
