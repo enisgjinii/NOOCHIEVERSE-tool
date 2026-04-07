@@ -1,10 +1,12 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { useModelStore } from '@/lib/store'
 import { DropZone, ModelInfo } from '@/components/drop-zone'
 import { ModelViewer } from '@/components/model-viewer'
 import { Toolbar } from '@/components/toolbar'
+import { GroundPlanner } from '@/components/ground-planner'
 import CloudUploadRoundedIcon from '@mui/icons-material/CloudUploadRounded'
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
@@ -18,6 +20,7 @@ import {
   Snackbar,
   Stack,
   Typography,
+  Divider,
 } from '@mui/material'
 
 export default function Page() {
@@ -29,9 +32,17 @@ export default function Page() {
     showStats,
     backgroundPreset,
     modelStats,
+    toggleAutoRotate,
+    toggleGrid,
+    toggleStats,
+    cycleBackgroundPreset,
+    requestCameraReset,
   } = useModelStore()
 
+  const router = useRouter()
   const [panelOpen, setPanelOpen] = useState(true)
+  const [showHelp, setShowHelp] = useState(false)
+  const [showGroundPlanner, setShowGroundPlanner] = useState(false)
 
   const explorationScore = useMemo(() => {
     if (!modelUrl) return 0
@@ -54,6 +65,61 @@ export default function Page() {
     const url = URL.createObjectURL(file)
     setModel(url, file.name)
   }
+
+  // Keyboard shortcuts handler
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // Ignore if typing in an input
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return
+      }
+
+      switch (event.key.toLowerCase()) {
+        case 'enter':
+          event.preventDefault()
+          router.push('/project')
+          break
+        case 'r':
+          event.preventDefault()
+          toggleAutoRotate()
+          break
+        case 'g':
+          event.preventDefault()
+          toggleGrid()
+          break
+        case 's':
+          event.preventDefault()
+          toggleStats()
+          break
+        case 'b':
+          event.preventDefault()
+          cycleBackgroundPreset()
+          break
+        case 'c':
+          event.preventDefault()
+          requestCameraReset()
+          break
+        case '?':
+        case 'h':
+          event.preventDefault()
+          setShowHelp(!showHelp)
+          break
+        case 'm':
+          event.preventDefault()
+          setPanelOpen(!panelOpen)
+          break
+        case 'p':
+          event.preventDefault()
+          setShowGroundPlanner(!showGroundPlanner)
+          break
+        default:
+          break
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [toggleAutoRotate, toggleGrid, toggleStats, cycleBackgroundPreset, requestCameraReset, router, showHelp, panelOpen, showGroundPlanner])
 
   return (
     <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden' }}>
@@ -187,6 +253,8 @@ export default function Page() {
             </Stack>
 
             <ModelInfo />
+
+            {modelUrl && showGroundPlanner && <GroundPlanner />}
 
             <Toolbar />
 
@@ -324,6 +392,104 @@ export default function Page() {
           >
             Noochieverse Shader Lab · GLB / GLTF
           </Typography>
+        </Box>
+      )}
+
+      {/* Keyboard Shortcuts Help Panel */}
+      {showHelp && (
+        <Box
+          sx={{
+            position: 'absolute',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            zIndex: 30,
+            maxWidth: 500,
+            maxHeight: '80vh',
+            overflowY: 'auto',
+            p: 3,
+            borderRadius: 3,
+            border: '1px solid rgba(255,255,255,0.2)',
+            bgcolor: 'rgba(10, 10, 10, 0.95)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+            boxShadow: '0 40px 100px rgba(0,0,0,0.6)',
+          }}
+        >
+          <Stack spacing={2.5}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
+              <Typography variant="h6" sx={{ fontWeight: 900, color: '#fff', letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '1rem' }}>
+                ⌨️ Keyboard Shortcuts
+              </Typography>
+              <IconButton
+                size="small"
+                onClick={() => setShowHelp(false)}
+                sx={{
+                  color: 'rgba(255,255,255,0.5)',
+                  '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.1)' },
+                }}
+              >
+                <CloseRoundedIcon sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Stack>
+
+            <Stack spacing={1.5} divider={<Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />}>
+              {[
+                { key: 'Enter', action: 'Enter to Sneaker Farm' },
+                { key: 'R', action: 'Toggle Auto Rotate' },
+                { key: 'G', action: 'Toggle Grid' },
+                { key: 'S', action: 'Toggle Stats' },
+                { key: 'B', action: 'Cycle Background' },
+                { key: 'C', action: 'Reset Camera' },
+                { key: 'P', action: 'Toggle Ground Planner' },
+                { key: 'M', action: 'Toggle Control Panel' },
+                { key: '? / H', action: 'Show This Help' },
+              ].map((shortcut) => (
+                <Stack key={shortcut.key} direction="row" justifyContent="space-between" alignItems="center">
+                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)' }}>
+                    {shortcut.action}
+                  </Typography>
+                  <Box
+                    sx={{
+                      px: 1.2,
+                      py: 0.6,
+                      borderRadius: 1,
+                      border: '1px solid rgba(255,255,255,0.25)',
+                      bgcolor: 'rgba(255,255,255,0.08)',
+                      minWidth: 60,
+                      textAlign: 'center',
+                    }}
+                  >
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontWeight: 800,
+                        color: '#ffffff',
+                        letterSpacing: 0.5,
+                        fontSize: '0.75rem',
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      {shortcut.key}
+                    </Typography>
+                  </Box>
+                </Stack>
+              ))}
+            </Stack>
+
+            <Typography
+              variant="caption"
+              sx={{
+                color: 'rgba(255,255,255,0.55)',
+                textAlign: 'center',
+                p: 1.5,
+                borderRadius: 1.5,
+                bgcolor: 'rgba(255,255,255,0.03)',
+              }}
+            >
+              Press ? or H anytime to toggle this guide
+            </Typography>
+          </Stack>
         </Box>
       )}
     </Box>

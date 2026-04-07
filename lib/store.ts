@@ -40,6 +40,8 @@ interface ModelState {
   outlineWeight: number
   detailLevel: number
   toonShadeSteps: number
+  modelScale: number
+  autoScaleEnabled: boolean
   setModel: (url: string, name: string) => void
   clearModel: () => void
   setLoading: (loading: boolean) => void
@@ -55,6 +57,8 @@ interface ModelState {
   setOutlineWeight: (weight: number) => void
   setDetailLevel: (level: number) => void
   setToonShadeSteps: (steps: number) => void
+  setModelScale: (scale: number) => void
+  toggleAutoScale: () => void
 }
 
 export const useModelStore = create<ModelState>((set) => ({
@@ -73,6 +77,8 @@ export const useModelStore = create<ModelState>((set) => ({
   outlineWeight: 1.5,
   detailLevel: 0.35,
   toonShadeSteps: 0,
+  modelScale: 1.0,
+  autoScaleEnabled: true,
   setModel: (url, name) =>
     set({ modelUrl: url, fileName: name, error: null, modelStats: null }),
   clearModel: () => {
@@ -106,4 +112,6 @@ export const useModelStore = create<ModelState>((set) => ({
   setOutlineWeight: (weight) => set({ outlineWeight: weight }),
   setDetailLevel: (level) => set({ detailLevel: level }),
   setToonShadeSteps: (steps) => set({ toonShadeSteps: steps }),
+  setModelScale: (scale) => set({ modelScale: Math.max(0.1, Math.min(10, scale)) }),
+  toggleAutoScale: () => set((state) => ({ autoScaleEnabled: !state.autoScaleEnabled })),
 }))

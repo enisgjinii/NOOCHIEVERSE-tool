@@ -216,7 +216,7 @@ export function DropZone() {
               },
             }}
           >
-            Explore NOOCHIEVERSE World ↗
+            Enter to Sneaker Farm ↗
           </Button>
         </Link>
       </Stack>

@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useGLTF, Grid } from '@react-three/drei'
 import { EffectComposer } from '@react-three/postprocessing'
 import { NoochiverseEffect } from '@/lib/effects/noochieverse-effect'
+import { ModelScaler } from '@/lib/scaling-utils'
 import * as THREE from 'three'
 import { Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { useModelStore } from '@/lib/store'
@@ -214,30 +215,21 @@ function Model({
   // Auto-size, auto-center, auto-place on ground
   useEffect(() => {
     clonedScene.position.set(0, 0, 0)
+    clonedScene.scale.setScalar(1)
 
-    const box = new THREE.Box3().setFromObject(clonedScene)
-    if (box.isEmpty()) return
+    // Calculate metrics using the advanced scaler
+    const metrics = ModelScaler.calculateMetrics(clonedScene)
 
-    const size = box.getSize(new THREE.Vector3())
-    const maxDim = Math.max(size.x, size.y, size.z)
-    const targetWorldSize = 2.4
-    const scale = maxDim > 0 ? targetWorldSize / maxDim : 1
-    clonedScene.scale.setScalar(scale)
+    // Apply smart scaling
+    ModelScaler.applySmartScaling(clonedScene, metrics)
 
-    const scaledBox = new THREE.Box3().setFromObject(clonedScene)
-    const center = scaledBox.getCenter(new THREE.Vector3())
-    const minY = scaledBox.min.y
+    // Center and ground the model
+    const groundCenter = ModelScaler.centerAndGround(clonedScene, GROUND_Y)
 
-    clonedScene.position.x -= center.x
-    clonedScene.position.z -= center.z
-    clonedScene.position.y += GROUND_Y - minY
+    // Get bounding sphere for camera fitting
+    const { center, radius } = ModelScaler.getBoundingSphere(clonedScene)
 
-    const finalBox = new THREE.Box3().setFromObject(clonedScene)
-    const finalCenter = finalBox.getCenter(new THREE.Vector3())
-    const finalSize = finalBox.getSize(new THREE.Vector3())
-    const radius = Math.max(finalSize.x, finalSize.y, finalSize.z) * 0.5
-
-    onFit(finalCenter, radius)
+    onFit(center, radius)
   }, [clonedScene, onFit])
 
   useEffect(() => {
@@ -386,12 +378,14 @@ export function ModelViewer() {
     const controls = controlsRef.current
     if (!controls?.object) return
 
-    const distance = Math.max(3, radius * 3.4)
+    // Use advanced camera distance calculation
+    const distance = ModelScaler.calculateCameraDistance(radius, 45)
+    
     controls.target.copy(center)
     controls.object.position.set(
-      center.x + distance,
-      center.y + distance * 0.65,
-      center.z + distance,
+      center.x + distance * 0.7,
+      center.y + distance * 0.45,
+      center.z + distance * 0.7,
     )
     controls.update()
     controls.saveState()
