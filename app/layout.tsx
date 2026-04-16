@@ -1,15 +1,18 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import localFont from 'next/font/local'
 import { Analytics } from '@vercel/analytics/next'
 import { MuiProvider } from '@/components/mui-provider'
 import './globals.css'
 
-const _geist = Geist({ subsets: ["latin"] });
-const _geistMono = Geist_Mono({ subsets: ["latin"] });
+const blogh = localFont({
+  src: '../public/Blogh Font/Blogh.otf',
+  variable: '--font-blogh',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
-  title: 'NOOCHIEVERSE',
-  description: 'Upload and view 3D models in a monochrome aesthetic. Supports GLB and GLTF formats.',
+  title: 'NOOCHIEVERSE Sneakerfarm',
+  description: 'A browser-first cozy isometric sneaker farm for live batches, social planting, and production proof.',
   generator: 'v0.app',
   icons: {
     icon: '/icon.svg',
@@ -47,7 +50,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
       </head>
-      <body>
+      <body className={`${blogh.className} ${blogh.variable}`}>
         <MuiProvider>
           {children}
           <Analytics />

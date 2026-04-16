@@ -3,10 +3,18 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(circle at 18% 12%, #2a2a2a 0%, #121212 40%, #070707 100%);
-  color: #ffffff;
+  background: radial-gradient(circle at 18% 12%, #ffffff 0%, #f6fff2 42%, #ebf7e7 100%);
+  color: #172315;
+  font-family: var(--font-blogh), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
 }
 
 * {

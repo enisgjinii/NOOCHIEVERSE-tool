@@ -1,497 +1,479 @@
 'use client'
 
-import { useMemo, useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { useModelStore } from '@/lib/store'
-import { DropZone, ModelInfo } from '@/components/drop-zone'
-import { ModelViewer } from '@/components/model-viewer'
-import { Toolbar } from '@/components/toolbar'
-import { GroundPlanner } from '@/components/ground-planner'
-import CloudUploadRoundedIcon from '@mui/icons-material/CloudUploadRounded'
-import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
-import {
-  Box,
-  Button,
-  Chip,
-  Fab,
-  IconButton,
-  LinearProgress,
-  Snackbar,
-  Stack,
-  Typography,
-  Divider,
-} from '@mui/material'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import styles from './sneakerfarm.module.css'
+import { Sneakerfarm3DViewer } from './sneakerfarm-3d-viewer'
+
+type Mode = 'landing' | 'farm' | 'shop' | 'plant' | 'festival' | 'karma' | 'materials' | 'factory'
+
+interface MaterialStory {
+  id: string
+  name: string
+  cue: string
+  use: string
+  image: string
+  alt: string
+  source: string
+}
+
+interface SocialAvatar {
+  name: string
+  batch: string
+  message: string
+}
+
+interface ChatMessage {
+  id: number
+  name: string
+  text: string
+}
+
+const SNEAKER_PHOTO_URL = 'https://images.unsplash.com/photo-1699092372518-2dd5c28eb566?auto=format&fit=crop&w=1200&q=82'
+const BASE_BATCH_COUNT = 328
+const PLAYER_BATCH = 'NV-042'
+
+const MODES: Array<{ id: Mode; label: string }> = [
+  { id: 'farm', label: 'Farm' },
+  { id: 'shop', label: 'Seed shop' },
+  { id: 'plant', label: 'Plant' },
+  { id: 'festival', label: 'Festival' },
+  { id: 'karma', label: 'Karma' },
+  { id: 'materials', label: 'Materials' },
+  { id: 'factory', label: 'Factory TV' },
+]
+
+const SOCIAL_AVATARS: SocialAvatar[] = [
+  { name: 'Mina', batch: 'NV-039', message: 'watering row 3' },
+  { name: 'Jo', batch: 'NV-040', message: 'at the shop' },
+  { name: 'Rue', batch: 'NV-038', message: 'festival soon' },
+  { name: 'Ari', batch: 'NV-041', message: 'rubber grove' },
+]
+
+const MATERIAL_STORIES: MaterialStory[] = [
+  {
+    id: 'linen',
+    name: 'Linen',
+    cue: 'cool upper weave',
+    use: 'breathable panels, batch story tag',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Blue_flax_bed_%28Unsplash%29.jpg/1280px-Blue_flax_bed_%28Unsplash%29.jpg',
+    alt: 'Blue flax flowers in a field',
+    source: 'Wikimedia Commons',
+  },
+  {
+    id: 'cotton',
+    name: 'Cotton',
+    cue: 'soft lining fiber',
+    use: 'lining blend, lace experiments',
+    image: 'https://images.unsplash.com/photo-1699805134759-a86751c1b413?auto=format&fit=crop&w=900&q=78',
+    alt: 'Close crop of cotton bolls on a plant',
+    source: 'Unsplash',
+  },
+  {
+    id: 'rubber',
+    name: 'Rubber',
+    cue: 'sole energy',
+    use: 'outsole compound, wear test notes',
+    image: 'https://images.unsplash.com/photo-1558596252-11da88a2d1c5?auto=format&fit=crop&w=900&q=78',
+    alt: 'Rubber plant leaves in natural light',
+    source: 'Unsplash',
+  },
+]
+
+const PHASE_COPY: Record<Mode, {
+  kicker: string
+  title: string
+  body: string
+  primaryLabel: string
+}> = {
+  landing: {
+    kicker: 'Live entry',
+    title: 'Noochieverse Sneakerfarm',
+    body: 'Real sneaker batches become crops, avatars, proof, and harvest memories.',
+    primaryLabel: 'Enter the Sneakerfarm',
+  },
+  farm: {
+    kicker: 'Guest mode',
+    title: 'Click the ground to walk.',
+    body: 'Explore the farm, meet online visitors, and head into the seed shop when ready.',
+    primaryLabel: 'Visit the seed shop',
+  },
+  shop: {
+    kicker: 'Seed shop',
+    title: 'Choose a real batch before planting.',
+    body: 'The pixel world stays playful, but the product proof stays photographic and clear.',
+    primaryLabel: 'Checkout via Shopify',
+  },
+  plant: {
+    kicker: 'Guided planting',
+    title: 'Valid plots are glowing.',
+    body: 'Plant the seed, water the plot, and attach your avatar to the production batch.',
+    primaryLabel: 'Plant sneaker seeds',
+  },
+  festival: {
+    kicker: 'Harvest district',
+    title: 'Batch memory moves to Festival Field.',
+    body: 'When production completes, participating avatars gather around the delivered output.',
+    primaryLabel: 'Open Karma Shop',
+  },
+  karma: {
+    kicker: 'Karma shop',
+    title: 'Kind purchases become visible perks.',
+    body: 'Impact support creates small companions, auras, crowns, and stories other players can ask about.',
+    primaryLabel: 'Claim piglet companion',
+  },
+  materials: {
+    kicker: 'Material grove',
+    title: 'Tap a material to reveal the real source.',
+    body: 'Discovery turns transparency into a short world interaction instead of a static product page.',
+    primaryLabel: 'Watch Factory TV',
+  },
+  factory: {
+    kicker: 'Factory screen',
+    title: 'Production updates become world lore.',
+    body: 'Assembly clips, milestones, and behind-the-scenes notes can live on a shared farm screen.',
+    primaryLabel: 'Return to farm',
+  },
+}
+
+function makeParticleStyle(index: number): CSSProperties {
+  return {
+    left: `${(index * 37) % 100}%`,
+    animationDelay: `${index * 0.31}s`,
+    animationDuration: `${5 + (index % 6)}s`,
+  }
+}
 
 export default function Page() {
-  const {
-    modelUrl,
-    error,
-    autoRotate,
-    showGrid,
-    showStats,
-    backgroundPreset,
-    modelStats,
-    toggleAutoRotate,
-    toggleGrid,
-    toggleStats,
-    cycleBackgroundPreset,
-    requestCameraReset,
-  } = useModelStore()
+  const [mode, setMode] = useState<Mode>('landing')
+  const [accountLinked, setAccountLinked] = useState(false)
+  const [planted, setPlanted] = useState(false)
+  const [karmaPerk, setKarmaPerk] = useState('none yet')
+  const [selectedMaterialId, setSelectedMaterialId] = useState(MATERIAL_STORIES[0].id)
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const [chatDraft, setChatDraft] = useState('')
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    { id: 1, name: 'Mina', text: 'batch NV-039 just sprouted.' },
+    { id: 2, name: 'Rue', text: 'festival field is open after harvest.' },
+  ])
+  const audioRef = useRef<{
+    context: AudioContext
+    oscillators: OscillatorNode[]
+    gain: GainNode
+  } | null>(null)
 
-  const router = useRouter()
-  const [panelOpen, setPanelOpen] = useState(true)
-  const [showHelp, setShowHelp] = useState(false)
-  const [showGroundPlanner, setShowGroundPlanner] = useState(false)
+  const selectedMaterial = useMemo(() => {
+    return MATERIAL_STORIES.find((material) => material.id === selectedMaterialId) ?? MATERIAL_STORIES[0]
+  }, [selectedMaterialId])
 
-  const explorationScore = useMemo(() => {
-    if (!modelUrl) return 0
-    let score = 40
-    if (autoRotate) score += 20
-    if (showGrid) score += 20
-    if (showStats) score += 20
-    return Math.min(score, 100)
-  }, [autoRotate, modelUrl, showGrid, showStats])
+  const batchCount = BASE_BATCH_COUNT + (planted ? 1 : 0)
+  const growthPercent = planted ? 38 : 31
+  const copy = PHASE_COPY[mode]
 
-  const handleUpload = (file: File) => {
-    const { setModel, clearModel, setError } = useModelStore.getState()
-    const validExtensions = ['.glb', '.gltf']
-    const ext = file.name.substring(file.name.lastIndexOf('.')).toLowerCase()
-    if (!validExtensions.includes(ext)) {
-      setError('Please upload a .glb or .gltf file')
+  useEffect(() => {
+    return () => {
+      audioRef.current?.oscillators.forEach((oscillator) => oscillator.stop())
+      audioRef.current?.context.close()
+      audioRef.current = null
+    }
+  }, [])
+
+  const toggleSoundscape = async () => {
+    if (audioRef.current) {
+      audioRef.current.oscillators.forEach((oscillator) => oscillator.stop())
+      await audioRef.current.context.close()
+      audioRef.current = null
+      setSoundEnabled(false)
       return
     }
-    clearModel()
-    const url = URL.createObjectURL(file)
-    setModel(url, file.name)
+
+    const context = new AudioContext()
+    const gain = context.createGain()
+    gain.gain.value = 0.026
+    gain.connect(context.destination)
+
+    const oscillatorSettings = [
+      { frequency: 146.83, type: 'sine' as OscillatorType },
+      { frequency: 220, type: 'triangle' as OscillatorType },
+      { frequency: 329.63, type: 'sine' as OscillatorType },
+    ]
+
+    const oscillators = oscillatorSettings.map((setting) => {
+      const oscillator = context.createOscillator()
+      oscillator.frequency.value = setting.frequency
+      oscillator.type = setting.type
+      oscillator.connect(gain)
+      oscillator.start()
+      return oscillator
+    })
+
+    audioRef.current = { context, oscillators, gain }
+    setSoundEnabled(true)
   }
 
-  // Keyboard shortcuts handler
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // Ignore if typing in an input
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-        return
-      }
-
-      switch (event.key.toLowerCase()) {
-        case 'enter':
-          event.preventDefault()
-          router.push('/project')
-          break
-        case 'r':
-          event.preventDefault()
-          toggleAutoRotate()
-          break
-        case 'g':
-          event.preventDefault()
-          toggleGrid()
-          break
-        case 's':
-          event.preventDefault()
-          toggleStats()
-          break
-        case 'b':
-          event.preventDefault()
-          cycleBackgroundPreset()
-          break
-        case 'c':
-          event.preventDefault()
-          requestCameraReset()
-          break
-        case '?':
-        case 'h':
-          event.preventDefault()
-          setShowHelp(!showHelp)
-          break
-        case 'm':
-          event.preventDefault()
-          setPanelOpen(!panelOpen)
-          break
-        case 'p':
-          event.preventDefault()
-          setShowGroundPlanner(!showGroundPlanner)
-          break
-        default:
-          break
-      }
+  const handlePrimaryAction = () => {
+    if (mode === 'landing') {
+      setMode('farm')
+      return
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [toggleAutoRotate, toggleGrid, toggleStats, cycleBackgroundPreset, requestCameraReset, router, showHelp, panelOpen, showGroundPlanner])
+    if (mode === 'farm') {
+      setMode('shop')
+      return
+    }
+
+    if (mode === 'shop') {
+      setAccountLinked(true)
+      setMode('plant')
+      return
+    }
+
+    if (mode === 'plant') {
+      setAccountLinked(true)
+      setPlanted(true)
+      setMode('festival')
+      return
+    }
+
+    if (mode === 'festival') {
+      setMode('karma')
+      return
+    }
+
+    if (mode === 'karma') {
+      setKarmaPerk('piglet companion')
+      setMode('materials')
+      return
+    }
+
+    if (mode === 'materials') {
+      setMode('factory')
+      return
+    }
+
+    setMode('farm')
+  }
+
+  const handleModeSelect = (nextMode: Mode) => {
+    setMode(nextMode)
+  }
+
+  const handleChatSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const text = chatDraft.trim()
+    if (!text) return
+
+    setMessages((current) => [
+      ...current.slice(-3),
+      { id: Date.now(), name: accountLinked ? 'You' : 'Guest', text },
+    ])
+    setChatDraft('')
+  }
 
   return (
-    <Box component="main" sx={{ position: 'relative', height: '100dvh', width: '100%', overflow: 'hidden' }}>
-      <ModelViewer />
+    <main className={styles.screen}>
+      <section className={styles.worldViewport} aria-label="Noochieverse Sneakerfarm 3D viewer">
+        <div className={styles.pixelSky} aria-hidden="true">
+          {Array.from({ length: 24 }, (_, index) => (
+            <span key={index} className={styles.particle} style={makeParticleStyle(index)} />
+          ))}
+        </div>
 
-      {!modelUrl && <DropZone />}
+        <Sneakerfarm3DViewer mode={mode} planted={planted} accountLinked={accountLinked} />
+      </section>
 
-      <Snackbar
-        open={Boolean(error)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        message={error}
-      />
+      <header className={styles.topHud}>
+        <div className={styles.brandLockup}>
+          <span>Noochieverse</span>
+          <strong>Sneakerfarm V2</strong>
+        </div>
 
-      {modelUrl && !panelOpen && (
-        <Fab
-          size="medium"
-          onClick={() => setPanelOpen(true)}
-          sx={{
-            position: 'absolute',
-            top: 20,
-            right: 20,
-            zIndex: 20,
-            bgcolor: 'rgba(10, 10, 10, 0.82)',
-            color: '#ffffff',
-            borderRadius: 1.25,
-            border: '1px solid rgba(255,255,255,0.12)',
-            backdropFilter: 'blur(16px)',
-            '&:hover': { bgcolor: 'rgba(10, 10, 10, 0.95)' },
-          }}
-        >
-          <MenuRoundedIcon />
-        </Fab>
-      )}
+        <div className={styles.growthHud} aria-label="Sneaker batch growth">
+          <div>
+            <span>Sneakers currently growing</span>
+            <strong>{batchCount}</strong>
+          </div>
+          <div className={styles.progressTrack}>
+            <span style={{ width: `${growthPercent}%` }} />
+          </div>
+          <small>{growthPercent}% batch growth</small>
+        </div>
 
-      {modelUrl && (
-        <Stack
-          direction="row"
-          spacing={1}
-          alignItems="center"
-          sx={{
-            position: 'absolute',
-            top: 20,
-            left: 20,
-            zIndex: 12,
-            px: 1.5,
-            py: 1,
-            borderRadius: 2,
-            border: '1px solid rgba(255,255,255,0.12)',
-            bgcolor: 'rgba(8,8,8,0.68)',
-            backdropFilter: 'blur(18px)',
-            color: '#fff',
-          }}
-        >
-          <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, textTransform: 'uppercase' }}>
-            Noochieverse Studio
-          </Typography>
-          <Chip
-            size="small"
-            label={`${explorationScore}%`}
-            sx={{
-              height: 20,
-              borderRadius: 1,
-              border: '1px solid rgba(255,255,255,0.18)',
-              bgcolor: 'rgba(255,255,255,0.08)',
-              color: '#fff',
-              fontWeight: 700,
-              fontSize: '0.65rem',
-            }}
-          />
-        </Stack>
-      )}
+        <button type="button" className={styles.soundButton} onClick={toggleSoundscape}>
+          {soundEnabled ? 'Soundscape on' : 'Soundscape'}
+        </button>
+      </header>
 
-      {modelUrl && panelOpen && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: { xs: 'auto', md: 14 },
-            right: { xs: 8, md: 14 },
-            bottom: { xs: 8, md: 14 },
-            left: { xs: 8, md: 'auto' },
-            zIndex: 10,
-            width: { xs: 'auto', md: 390 },
-            maxHeight: { xs: '68vh', md: 'calc(100dvh - 28px)' },
-            display: 'flex',
-            pointerEvents: 'none',
-          }}
-        >
-          <Box
-            sx={{
-              width: '100%',
-              p: 2.2,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1.3,
-              overflowY: 'auto',
-              pointerEvents: 'auto',
-              bgcolor: 'rgba(10, 10, 10, 0.78)',
-              backdropFilter: 'blur(22px)',
-              WebkitBackdropFilter: 'blur(22px)',
-              borderRadius: 2.5,
-              border: '1px solid rgba(255, 255, 255, 0.11)',
-              color: '#ffffff',
-              boxShadow: '0 30px 70px rgba(0,0,0,0.45)',
-              '&::-webkit-scrollbar': { width: 5 },
-              '&::-webkit-scrollbar-track': { bgcolor: 'transparent' },
-              '&::-webkit-scrollbar-thumb': { bgcolor: 'rgba(255,255,255,0.2)', borderRadius: 1 },
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between">
-              <Stack spacing={0.2}>
-                <Typography variant="caption" sx={{ fontWeight: 900, letterSpacing: 1.4, color: 'rgba(255,255,255,0.66)', textTransform: 'uppercase', fontSize: '0.63rem' }}>
-                  Noochieverse
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.66rem' }}>
-                  Real-time fragment viewer
-                </Typography>
-              </Stack>
+      <aside className={styles.missionPanel} aria-live="polite">
+        <span className={styles.kicker}>{copy.kicker}</span>
+        <h1>{copy.title}</h1>
+        <p>{copy.body}</p>
 
-              <IconButton
-                size="small"
-                onClick={() => setPanelOpen(false)}
-                sx={{
-                  color: 'rgba(255,255,255,0.5)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  borderRadius: 1.25,
-                  '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.08)' },
-                }}
-              >
-                <CloseRoundedIcon sx={{ fontSize: 16 }} />
-              </IconButton>
-            </Stack>
+        <div className={styles.accountStrip}>
+          <span>{accountLinked ? 'Shopify customer linked' : 'Visitor session'}</span>
+          <strong>{accountLinked ? PLAYER_BATCH : 'temporary guest'}</strong>
+        </div>
 
-            <ModelInfo />
+        <button type="button" className={styles.primaryButton} onClick={handlePrimaryAction}>
+          {copy.primaryLabel}
+        </button>
+      </aside>
 
-            {modelUrl && showGroundPlanner && <GroundPlanner />}
+      <section className={styles.detailPanel} aria-label="Active Sneakerfarm detail">
+        {mode === 'shop' && (
+          <div className={styles.shopPanel}>
+            <div className={styles.productPhotoWrap}>
+              <img src={SNEAKER_PHOTO_URL} alt="Real sneaker side profile product photography" />
+              <span>Real PDP photography</span>
+            </div>
+            <div className={styles.productInfo}>
+              <span>Batch V2 Founders Seed</span>
+              <strong>$188</strong>
+              <p>Production window: 14 to 16 weeks. Delivery begins after harvest confirmation.</p>
+            </div>
+            <ol className={styles.stepList}>
+              <li>Choose batch</li>
+              <li>Review real product</li>
+              <li>Checkout via Shopify</li>
+              <li>Plant account avatar</li>
+            </ol>
+          </div>
+        )}
 
-            <Toolbar />
+        {mode === 'plant' && (
+          <div className={styles.plantPanel}>
+            <span>Valid tiles glow neon green.</span>
+            <strong>{planted ? 'Seed planted' : 'Ready to plant'}</strong>
+            <p>{planted ? 'Your plot is now attached to batch NV-042.' : 'Click the action button to till, seed, and water one shared production plot.'}</p>
+            <div className={styles.toolRow}>
+              <span>watering can</span>
+              <span>rake</span>
+              <span>mist sprayer</span>
+            </div>
+          </div>
+        )}
 
-            <Box
-              sx={{
-                border: '1px solid rgba(255,255,255,0.1)',
-                bgcolor: 'rgba(255,255,255,0.03)',
-                borderRadius: 2,
-                p: 1.2,
-              }}
-            >
-              <Stack spacing={1}>
-                <Typography variant="caption" sx={{ fontWeight: 800, letterSpacing: 1.2, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', fontSize: '0.6rem' }}>
-                  Runtime Stats
-                </Typography>
+        {mode === 'festival' && (
+          <div className={styles.festivalPanel}>
+            <span>Festival Field</span>
+            <strong>Harvest proof lives here.</strong>
+            <p>Produced sneaker monuments, music, podium moments, and batch history gather after delivery.</p>
+            <div className={styles.monumentRow}>
+              <span>NV-038</span>
+              <span>NV-039</span>
+              <span>NV-040</span>
+            </div>
+          </div>
+        )}
 
-                <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                  <Chip
-                    size="small"
-                    label={`BG: ${backgroundPreset.toUpperCase()}`}
-                    sx={{
-                      height: 24,
-                      fontSize: '0.66rem',
-                      fontWeight: 700,
-                      bgcolor: 'rgba(255,255,255,0.06)',
-                      color: 'rgba(255,255,255,0.7)',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                    }}
-                  />
-                  <Chip
-                    size="small"
-                    label={`${modelStats?.meshes ?? 0} meshes`}
-                    sx={{
-                      height: 24,
-                      fontSize: '0.66rem',
-                      fontWeight: 700,
-                      bgcolor: 'rgba(255,255,255,0.06)',
-                      color: 'rgba(255,255,255,0.7)',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                    }}
-                  />
-                  <Chip
-                    size="small"
-                    label={`${(modelStats?.triangles ?? 0).toLocaleString()} tris`}
-                    sx={{
-                      height: 24,
-                      fontSize: '0.66rem',
-                      fontWeight: 700,
-                      bgcolor: 'rgba(255,255,255,0.06)',
-                      color: 'rgba(255,255,255,0.7)',
-                      border: '1px solid rgba(255,255,255,0.12)',
-                    }}
-                  />
-                </Stack>
+        {mode === 'karma' && (
+          <div className={styles.karmaPanel}>
+            <span>Karma Shop</span>
+            <strong>Current perk: {karmaPerk}</strong>
+            <button type="button" onClick={() => setKarmaPerk('piglet companion')}>Animal sanctuary</button>
+            <button type="button" onClick={() => setKarmaPerk('linen flower crown')}>Linen growth plot</button>
+            <button type="button" onClick={() => setKarmaPerk('leaf aura')}>Tree support</button>
+          </div>
+        )}
 
-                <Stack spacing={0.5}>
-                  <Stack direction="row" justifyContent="space-between" alignItems="center">
-                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'rgba(255,255,255,0.75)', fontSize: '0.68rem' }}>
-                      Exploration Readiness
-                    </Typography>
-                    <Typography variant="caption" sx={{ fontWeight: 900, color: '#ffffff', fontSize: '0.72rem' }}>
-                      {explorationScore}%
-                    </Typography>
-                  </Stack>
-                  <LinearProgress
-                    variant="determinate"
-                    value={explorationScore}
-                    sx={{
-                      height: 6,
-                      borderRadius: 2,
-                      bgcolor: 'rgba(255,255,255,0.1)',
-                      '& .MuiLinearProgress-bar': {
-                        bgcolor: '#ffffff',
-                        borderRadius: 2,
-                      },
-                    }}
-                  />
-                </Stack>
-              </Stack>
-            </Box>
-
-            <Button
-              variant="contained"
-              component="label"
-              startIcon={<CloudUploadRoundedIcon sx={{ fontSize: 18 }} />}
-              fullWidth
-              sx={{
-                py: 1.1,
-                bgcolor: 'rgba(255,255,255,0.1)',
-                color: '#fff',
-                border: '1px solid rgba(255,255,255,0.15)',
-                boxShadow: 'none',
-                borderRadius: 1.5,
-                fontWeight: 800,
-                fontSize: '0.73rem',
-                letterSpacing: 1,
-                textTransform: 'uppercase',
-                '&:hover': {
-                  bgcolor: 'rgba(255,255,255,0.16)',
-                  boxShadow: 'none',
-                },
-              }}
-            >
-              Upload Fragment
-              <input
-                type="file"
-                accept=".glb,.gltf"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) handleUpload(file)
-                }}
-                hidden
-              />
-            </Button>
-          </Box>
-        </Box>
-      )}
-
-      {!modelUrl && (
-        <Box sx={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', zIndex: 2 }}>
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'rgba(255,255,255,0.65)',
-              textTransform: 'uppercase',
-              letterSpacing: 1.2,
-              fontSize: '0.65rem',
-              px: 1.2,
-              py: 0.5,
-              borderRadius: 1.5,
-              border: '1px solid rgba(255,255,255,0.15)',
-              bgcolor: 'rgba(8,8,8,0.55)',
-              backdropFilter: 'blur(10px)',
-            }}
-          >
-            Noochieverse Shader Lab · GLB / GLTF
-          </Typography>
-        </Box>
-      )}
-
-      {/* Keyboard Shortcuts Help Panel */}
-      {showHelp && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: '50%',
-            left: '50%',
-            transform: 'translate(-50%, -50%)',
-            zIndex: 30,
-            maxWidth: 500,
-            maxHeight: '80vh',
-            overflowY: 'auto',
-            p: 3,
-            borderRadius: 3,
-            border: '1px solid rgba(255,255,255,0.2)',
-            bgcolor: 'rgba(10, 10, 10, 0.95)',
-            backdropFilter: 'blur(24px)',
-            WebkitBackdropFilter: 'blur(24px)',
-            boxShadow: '0 40px 100px rgba(0,0,0,0.6)',
-          }}
-        >
-          <Stack spacing={2.5}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h6" sx={{ fontWeight: 900, color: '#fff', letterSpacing: 1.2, textTransform: 'uppercase', fontSize: '1rem' }}>
-                ⌨️ Keyboard Shortcuts
-              </Typography>
-              <IconButton
-                size="small"
-                onClick={() => setShowHelp(false)}
-                sx={{
-                  color: 'rgba(255,255,255,0.5)',
-                  '&:hover': { color: '#fff', bgcolor: 'rgba(255,255,255,0.1)' },
-                }}
-              >
-                <CloseRoundedIcon sx={{ fontSize: 18 }} />
-              </IconButton>
-            </Stack>
-
-            <Stack spacing={1.5} divider={<Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />}>
-              {[
-                { key: 'Enter', action: 'Enter to Sneaker Farm' },
-                { key: 'R', action: 'Toggle Auto Rotate' },
-                { key: 'G', action: 'Toggle Grid' },
-                { key: 'S', action: 'Toggle Stats' },
-                { key: 'B', action: 'Cycle Background' },
-                { key: 'C', action: 'Reset Camera' },
-                { key: 'P', action: 'Toggle Ground Planner' },
-                { key: 'M', action: 'Toggle Control Panel' },
-                { key: '? / H', action: 'Show This Help' },
-              ].map((shortcut) => (
-                <Stack key={shortcut.key} direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.7)' }}>
-                    {shortcut.action}
-                  </Typography>
-                  <Box
-                    sx={{
-                      px: 1.2,
-                      py: 0.6,
-                      borderRadius: 1,
-                      border: '1px solid rgba(255,255,255,0.25)',
-                      bgcolor: 'rgba(255,255,255,0.08)',
-                      minWidth: 60,
-                      textAlign: 'center',
-                    }}
-                  >
-                    <Typography
-                      variant="caption"
-                      sx={{
-                        fontWeight: 800,
-                        color: '#ffffff',
-                        letterSpacing: 0.5,
-                        fontSize: '0.75rem',
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      {shortcut.key}
-                    </Typography>
-                  </Box>
-                </Stack>
+        {mode === 'materials' && (
+          <div className={styles.materialPanel}>
+            <div className={styles.materialButtons} aria-label="Material discovery">
+              {MATERIAL_STORIES.map((material) => (
+                <button
+                  key={material.id}
+                  type="button"
+                  className={selectedMaterial.id === material.id ? styles.activeMaterial : ''}
+                  onClick={() => setSelectedMaterialId(material.id)}
+                >
+                  {material.name}
+                </button>
               ))}
-            </Stack>
+            </div>
+            <img src={selectedMaterial.image} alt={selectedMaterial.alt} />
+            <div>
+              <span>{selectedMaterial.cue}</span>
+              <strong>{selectedMaterial.name}</strong>
+              <p>{selectedMaterial.use}</p>
+              <small>{selectedMaterial.source}</small>
+            </div>
+          </div>
+        )}
 
-            <Typography
-              variant="caption"
-              sx={{
-                color: 'rgba(255,255,255,0.55)',
-                textAlign: 'center',
-                p: 1.5,
-                borderRadius: 1.5,
-                bgcolor: 'rgba(255,255,255,0.03)',
-              }}
-            >
-              Press ? or H anytime to toggle this guide
-            </Typography>
-          </Stack>
-        </Box>
-      )}
-    </Box>
+        {mode === 'factory' && (
+          <div className={styles.factoryPanel}>
+            <div className={styles.videoFrame}>
+              <span>Assembly reel</span>
+            </div>
+            <strong>Milestone feed</strong>
+            <p>Last update: outsole mold test passed. Next: stitching sample review.</p>
+            <div className={styles.milestones}>
+              <span>Pattern</span>
+              <span>Cut</span>
+              <span>Stitch</span>
+              <span>Ship</span>
+            </div>
+          </div>
+        )}
+
+        {(mode === 'landing' || mode === 'farm') && (
+          <div className={styles.socialPanel}>
+            <div className={styles.onlineRow}>
+              <span>Online now</span>
+              <strong>{SOCIAL_AVATARS.length + 1}</strong>
+            </div>
+
+            <div className={styles.avatarList}>
+              {SOCIAL_AVATARS.map((avatar) => (
+                <button
+                  key={avatar.name}
+                  type="button"
+                  onClick={() => {
+                    setMessages((current) => [
+                      ...current.slice(-3),
+                      { id: Date.now(), name: avatar.name, text: avatar.message },
+                    ])
+                  }}
+                >
+                  <span>{avatar.name}</span>
+                  <strong>{avatar.batch}</strong>
+                </button>
+              ))}
+            </div>
+
+            <form className={styles.chatBox} onSubmit={handleChatSubmit}>
+              <div className={styles.chatMessages}>
+                {messages.map((message) => (
+                  <p key={message.id}>
+                    <strong>{message.name}:</strong> {message.text}
+                  </p>
+                ))}
+              </div>
+              <label>
+                <span>Nearby chat</span>
+                <input
+                  value={chatDraft}
+                  onChange={(event) => setChatDraft(event.target.value)}
+                  placeholder="Say hi"
+                  maxLength={80}
+                />
+              </label>
+            </form>
+          </div>
+        )}
+      </section>
+
+      <nav className={styles.modeDock} aria-label="Sneakerfarm districts">
+        {MODES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={mode === item.id ? styles.activeDockButton : ''}
+            onClick={() => handleModeSelect(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+    </main>
   )
 }

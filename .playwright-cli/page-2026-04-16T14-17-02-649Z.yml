@@ -1,0 +1,60 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - region "Noochieverse Sneakerfarm 3D viewer" [ref=e3]
+    - generic:
+      - generic:
+        - generic: Noochieverse
+        - strong: Sneakerfarm V2
+      - generic "Sneaker batch growth":
+        - generic:
+          - generic: Sneakers currently growing
+          - strong: "328"
+        - generic: 31% batch growth
+      - button "Soundscape" [ref=e7] [cursor=pointer]
+    - complementary [ref=e8]:
+      - text: Live entry
+      - heading "Noochieverse Sneakerfarm" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Real sneaker batches become crops, avatars, proof, and harvest memories.
+      - generic [ref=e11]:
+        - generic [ref=e12]: Visitor session
+        - strong [ref=e13]: temporary guest
+      - button "Enter the Sneakerfarm" [ref=e14] [cursor=pointer]
+    - region "Active Sneakerfarm detail" [ref=e15]:
+      - generic [ref=e16]:
+        - generic [ref=e17]:
+          - generic [ref=e18]: Online now
+          - strong [ref=e19]: "5"
+        - generic [ref=e20]:
+          - button "Mina NV-039" [ref=e21] [cursor=pointer]:
+            - generic [ref=e22]: Mina
+            - strong [ref=e23]: NV-039
+          - button "Jo NV-040" [ref=e24] [cursor=pointer]:
+            - generic [ref=e25]: Jo
+            - strong [ref=e26]: NV-040
+          - button "Rue NV-038" [ref=e27] [cursor=pointer]:
+            - generic [ref=e28]: Rue
+            - strong [ref=e29]: NV-038
+          - button "Ari NV-041" [ref=e30] [cursor=pointer]:
+            - generic [ref=e31]: Ari
+            - strong [ref=e32]: NV-041
+        - generic [ref=e33]:
+          - generic [ref=e34]:
+            - paragraph [ref=e35]:
+              - strong [ref=e36]: "Mina:"
+              - text: batch NV-039 just sprouted.
+            - paragraph [ref=e37]:
+              - strong [ref=e38]: "Rue:"
+              - text: festival field is open after harvest.
+          - generic [ref=e39]:
+            - generic [ref=e40]: Nearby chat
+            - textbox "Nearby chat" [ref=e41]:
+              - /placeholder: Say hi
+    - navigation "Sneakerfarm districts" [ref=e42]:
+      - button "Farm" [ref=e43] [cursor=pointer]
+      - button "Seed shop" [ref=e44] [cursor=pointer]
+      - button "Plant" [ref=e45] [cursor=pointer]
+      - button "Festival" [ref=e46] [cursor=pointer]
+      - button "Karma" [ref=e47] [cursor=pointer]
+      - button "Materials" [ref=e48] [cursor=pointer]
+      - button "Factory TV" [ref=e49] [cursor=pointer]
+  - alert [ref=e50]

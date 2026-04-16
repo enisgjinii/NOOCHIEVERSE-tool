@@ -1,6 +1,7 @@
 'use client'
 
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
+import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter'
 import { ReactNode, useMemo } from 'react'
 
 type MuiProviderProps = {
@@ -31,10 +32,10 @@ export function MuiProvider({ children }: MuiProviderProps) {
           borderRadius: 4,
         },
         typography: {
-          fontFamily: 'Geist, Arial, sans-serif',
+          fontFamily: 'var(--font-blogh), Arial, sans-serif',
           button: {
             textTransform: 'uppercase',
-            letterSpacing: '0.06em',
+            letterSpacing: 0,
             fontWeight: 700,
           },
         },
@@ -100,9 +101,11 @@ export function MuiProvider({ children }: MuiProviderProps) {
   )
 
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      {children}
-    </ThemeProvider>
+    <AppRouterCacheProvider>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        {children}
+      </ThemeProvider>
+    </AppRouterCacheProvider>
   )
 }
