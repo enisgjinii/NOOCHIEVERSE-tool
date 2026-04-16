@@ -5,7 +5,8 @@ body {
   min-height: 100%;
   background: radial-gradient(circle at 18% 12%, #ffffff 0%, #f6fff2 42%, #ebf7e7 100%);
   color: #172315;
-  font-family: var(--font-blogh), Arial, Helvetica, sans-serif;
+  font-family: var(--font-agrandir), Arial, Helvetica, sans-serif;
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

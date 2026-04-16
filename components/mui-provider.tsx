@@ -32,11 +32,14 @@ export function MuiProvider({ children }: MuiProviderProps) {
           borderRadius: 4,
         },
         typography: {
-          fontFamily: 'var(--font-blogh), Arial, sans-serif',
+          fontFamily: 'var(--font-agrandir), Arial, sans-serif',
+          fontWeightRegular: 500,
+          fontWeightMedium: 600,
+          fontWeightBold: 700,
           button: {
             textTransform: 'uppercase',
             letterSpacing: 0,
-            fontWeight: 700,
+            fontWeight: 600,
           },
         },
         components: {

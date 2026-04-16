@@ -4,9 +4,9 @@ import { Analytics } from '@vercel/analytics/next'
 import { MuiProvider } from '@/components/mui-provider'
 import './globals.css'
 
-const blogh = localFont({
-  src: '../public/Blogh Font/Blogh.otf',
-  variable: '--font-blogh',
+const agrandir = localFont({
+  src: '../public/Agrandir - Free For Personal Use/Agrandir-Regular.otf',
+  variable: '--font-agrandir',
   display: 'swap',
 })
 
@@ -50,7 +50,7 @@ export default function RootLayout({
           crossOrigin="anonymous"
         />
       </head>
-      <body className={`${blogh.className} ${blogh.variable}`}>
+      <body className={`${agrandir.className} ${agrandir.variable}`}>
         <MuiProvider>
           {children}
           <Analytics />
