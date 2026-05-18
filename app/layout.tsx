@@ -11,9 +11,8 @@ const agrandir = localFont({
 })
 
 export const metadata: Metadata = {
-  title: 'NOOCHIEVERSE Sneakerfarm',
-  description: 'A browser-first cozy isometric sneaker farm for live batches, social planting, and production proof.',
-  generator: 'v0.app',
+  title: 'Noochieverse Sneakerfarm',
+  description: 'A browser-first 2D isometric sneaker farm where batch production becomes social, visible, and alive.',
   icons: {
     icon: '/icon.svg',
     apple: '/apple-icon.png',
